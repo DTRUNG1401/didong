@@ -1,10 +1,240 @@
 package com.example.friendzy.repositories;
 
+import android.util.Log;
+import com.example.friendzy.models.Post;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.Timestamp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.google.firebase.firestore.QuerySnapshot;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
  * Repository cho Posts
  * Quản lý các thao tác với Firestore cho posts
  */
 public class PostRepository {
-    // TODO: Implement post repository logic
+    private static final String TAG = "PostRepository";
+    private static final String COLLECTION_POSTS = "posts";
+    private static final String COLLECTION_LIKES = "likes";
+    
+    private final FirebaseFirestore firestore;
+    private final FirebaseAuth auth;
+    
+    public PostRepository() {
+        this.firestore = FirebaseFirestore.getInstance();
+        this.auth = FirebaseAuth.getInstance();
+    }
+    
+    /**
+     * Lấy danh sách posts từ những người user đang follow
+     * Sắp xếp theo thời gian mới nhất
+     */
+    public Task<List<Post>> getFeedPosts(int limit) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        // TODO: Filter by following users
+        // For now, get all posts sorted by createdAt
+        return firestore.collection(COLLECTION_POSTS)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(limit)
+                .get()
+                .continueWith(task -> {
+                    if (task.isSuccessful()) {
+                        QuerySnapshot snapshot = task.getResult();
+                        List<Post> posts = new ArrayList<>();
+                        List<String> postIds = new ArrayList<>();
+                        
+                        for (QueryDocumentSnapshot document : snapshot) {
+                            Post post = Post.fromDocument(document);
+                            posts.add(post);
+                            postIds.add(post.getPostId());
+                        }
+                        
+                        // Check which posts are liked by current user
+                        if (!postIds.isEmpty() && currentUserId != null) {
+                            checkLikedPosts(posts, postIds, currentUserId);
+                        }
+                        
+                        return posts;
+                    } else {
+                        Log.e(TAG, "Error getting feed posts", task.getException());
+                        throw task.getException();
+                    }
+                });
+    }
+    
+    /**
+     * Lấy thêm posts (pagination)
+     */
+    public Task<List<Post>> getMoreFeedPosts(Timestamp lastPostTime, int limit) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        return firestore.collection(COLLECTION_POSTS)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .startAfter(lastPostTime)
+                .limit(limit)
+                .get()
+                .continueWith(task -> {
+                    if (task.isSuccessful()) {
+                        QuerySnapshot snapshot = task.getResult();
+                        List<Post> posts = new ArrayList<>();
+                        List<String> postIds = new ArrayList<>();
+                        
+                        for (QueryDocumentSnapshot document : snapshot) {
+                            Post post = Post.fromDocument(document);
+                            posts.add(post);
+                            postIds.add(post.getPostId());
+                        }
+                        
+                        // Check which posts are liked by current user
+                        if (!postIds.isEmpty() && currentUserId != null) {
+                            checkLikedPosts(posts, postIds, currentUserId);
+                        }
+                        
+                        return posts;
+                    } else {
+                        Log.e(TAG, "Error getting more feed posts", task.getException());
+                        throw task.getException();
+                    }
+                });
+    }
+    
+    /**
+     * Lấy posts của một user cụ thể
+     */
+    public Task<List<Post>> getUserPosts(String userId, int limit) {
+        return firestore.collection(COLLECTION_POSTS)
+                .whereEqualTo("userId", userId)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(limit)
+                .get()
+                .continueWith(task -> {
+                    if (task.isSuccessful()) {
+                        QuerySnapshot snapshot = task.getResult();
+                        List<Post> posts = new ArrayList<>();
+                        for (QueryDocumentSnapshot document : snapshot) {
+                            posts.add(Post.fromDocument(document));
+                        }
+                        return posts;
+                    } else {
+                        Log.e(TAG, "Error getting user posts", task.getException());
+                        throw task.getException();
+                    }
+                });
+    }
+    
+    /**
+     * Kiểm tra posts nào đã được like bởi current user
+     */
+    private void checkLikedPosts(List<Post> posts, List<String> postIds, String currentUserId) {
+        // Query likes for all posts at once
+        firestore.collection(COLLECTION_LIKES)
+                .whereEqualTo("userId", currentUserId)
+                .whereIn("postId", postIds)
+                .get()
+                .addOnCompleteListener(task -> {
+                    if (task.isSuccessful()) {
+                        List<String> likedPostIds = new ArrayList<>();
+                        for (QueryDocumentSnapshot document : task.getResult()) {
+                            String postId = document.getString("postId");
+                            if (postId != null) {
+                                likedPostIds.add(postId);
+                            }
+                        }
+                        
+                        // Mark posts as liked
+                        for (Post post : posts) {
+                            if (likedPostIds.contains(post.getPostId())) {
+                                post.setLiked(true);
+                            }
+                        }
+                    }
+                });
+    }
+    
+    /**
+     * Like một post
+     */
+    public Task<Void> likePost(String postId) {
+        String userId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (userId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        Map<String, Object> likeData = new HashMap<>();
+        likeData.put("userId", userId);
+        likeData.put("postId", postId);
+        likeData.put("createdAt", com.google.firebase.Timestamp.now());
+        
+        return firestore.collection(COLLECTION_LIKES)
+                .document(userId + "_" + postId)
+                .set(likeData)
+                .continueWithTask(task -> {
+                    if (task.isSuccessful()) {
+                        // Update like count in post
+                        return firestore.collection(COLLECTION_POSTS)
+                                .document(postId)
+                                .update("likeCount", com.google.firebase.firestore.FieldValue.increment(1));
+                    }
+                    throw task.getException();
+                });
+    }
+    
+    /**
+     * Unlike một post
+     */
+    public Task<Void> unlikePost(String postId) {
+        String userId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (userId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        return firestore.collection(COLLECTION_LIKES)
+                .document(userId + "_" + postId)
+                .delete()
+                .continueWithTask(task -> {
+                    if (task.isSuccessful()) {
+                        // Update like count in post
+                        return firestore.collection(COLLECTION_POSTS)
+                                .document(postId)
+                                .update("likeCount", com.google.firebase.firestore.FieldValue.increment(-1));
+                    }
+                    throw task.getException();
+                });
+    }
+    
+    /**
+     * Tạo post mới
+     */
+    public Task<String> createPost(Post post) {
+        return firestore.collection(COLLECTION_POSTS)
+                .add(post.toMap())
+                .continueWith(task -> {
+                    if (task.isSuccessful()) {
+                        String postId = task.getResult().getId();
+                        // Update postId in the document
+                        task.getResult().update("postId", postId);
+                        // Update user's post count
+                        firestore.collection("users")
+                                .document(post.getUserId())
+                                .update("postCount", com.google.firebase.firestore.FieldValue.increment(1));
+                        return postId;
+                    }
+                    throw task.getException();
+                });
+    }
 }
-

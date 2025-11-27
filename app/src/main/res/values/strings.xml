@@ -61,4 +61,17 @@
     <string name="nav_create">Create</string>
     <string name="nav_notifications">Notifications</string>
     <string name="nav_profile">Profile</string>
+    
+    <!-- Post Item -->
+    <string name="likes">likes</string>
+    <string name="like">like</string>
+    <string name="view_all_comments">View all %d comments</string>
+    <string name="view_one_comment">View 1 comment</string>
+    <string name="hours_ago">hours ago</string>
+    <string name="hour_ago">hour ago</string>
+    <string name="minutes_ago">minutes ago</string>
+    <string name="minute_ago">minute ago</string>
+    <string name="days_ago">days ago</string>
+    <string name="day_ago">day ago</string>
+    <string name="just_now">Just now</string>
 </resources>

@@ -3,6 +3,8 @@ package com.example.friendzy;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.MenuItem;
+import android.view.View;
+import android.widget.LinearLayout;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
@@ -21,6 +23,7 @@ public class MainActivity extends AppCompatActivity {
     private AuthRepository authRepository;
     private BottomNavigationView bottomNavigation;
     private Fragment currentFragment;
+    private LinearLayout searchContainer;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,6 +43,7 @@ public class MainActivity extends AppCompatActivity {
         
         initViews();
         setupBottomNavigation();
+        setupSearchBar();
         
         // Load default fragment (Home)
         if (savedInstanceState == null) {
@@ -49,6 +53,16 @@ public class MainActivity extends AppCompatActivity {
     
     private void initViews() {
         bottomNavigation = findViewById(R.id.bottomNavigation);
+        searchContainer = findViewById(R.id.searchContainer);
+    }
+    
+    private void setupSearchBar() {
+        if (searchContainer != null) {
+            searchContainer.setOnClickListener(v -> {
+                // Navigate to Search fragment
+                bottomNavigation.setSelectedItemId(R.id.nav_search);
+            });
+        }
     }
     
     private void setupBottomNavigation() {
