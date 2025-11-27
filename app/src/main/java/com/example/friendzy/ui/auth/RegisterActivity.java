@@ -2,14 +2,19 @@ package com.example.friendzy.ui.auth;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.View;
+import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.friendzy.R;
 import com.example.friendzy.auth.AuthRepository;
 import com.example.friendzy.models.User;
 import com.example.friendzy.repositories.UserRepository;
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.auth.AuthResult;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -20,8 +25,14 @@ public class RegisterActivity extends AppCompatActivity {
     private TextInputEditText etFullName, etUsername, etEmail, etPassword, etConfirmPassword;
     private MaterialButton btnRegister;
     private View progressBar;
+    private TextView tvLoginLink;
     private AuthRepository authRepository;
     private UserRepository userRepository;
+    private Handler handler;
+    private Runnable timeoutRunnable;
+    private boolean isNavigating = false;
+    private boolean isLoading = false;
+    private Task<AuthResult> currentRegisterTask;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -30,6 +41,7 @@ public class RegisterActivity extends AppCompatActivity {
         
         authRepository = new AuthRepository();
         userRepository = new UserRepository();
+        handler = new Handler(Looper.getMainLooper());
         
         initViews();
         setupClickListeners();
@@ -50,11 +62,14 @@ public class RegisterActivity extends AppCompatActivity {
         
         btnRegister = findViewById(R.id.btnRegister);
         progressBar = findViewById(R.id.progressBar);
+        tvLoginLink = findViewById(R.id.tvLoginLink);
         
-        findViewById(R.id.tvLoginLink).setOnClickListener(v -> {
-            Intent intent = new Intent(RegisterActivity.this, LoginActivity.class);
-            startActivity(intent);
-            finish();
+        tvLoginLink.setOnClickListener(v -> {
+            // Nếu đang loading, cancel task và chuyển sang login
+            if (isLoading) {
+                cancelRegistration();
+            }
+            navigateToLogin();
         });
     }
     
@@ -74,28 +89,79 @@ public class RegisterActivity extends AppCompatActivity {
         }
         
         showLoading(true);
+        isNavigating = false;
+        isLoading = true;
         
-        authRepository.registerWithEmail(email, password)
+        // Timeout fallback - đảm bảo không bị stuck quá 10 giây
+        timeoutRunnable = () -> {
+            if (!isNavigating && isLoading) {
+                showLoading(false);
+                isLoading = false;
+                // Nếu đã đăng ký thành công nhưng chưa navigate, vẫn cho vào app
+                if (authRepository.isUserLoggedIn()) {
+                    Toast.makeText(this, "Registration successful! Creating profile...", Toast.LENGTH_SHORT).show();
+                    navigateToMain();
+                }
+            }
+        };
+        handler.postDelayed(timeoutRunnable, 10000); // 10 seconds timeout
+        
+        currentRegisterTask = authRepository.registerWithEmail(email, password);
+        currentRegisterTask
                 .addOnCompleteListener(task -> {
+                    if (!isLoading) {
+                        // User đã cancel, không xử lý kết quả
+                        return;
+                    }
+                    
                     if (task.isSuccessful()) {
                         // Create user document in Firestore
-                        String userId = task.getResult().getUser().getUid();
+                        AuthResult result = task.getResult();
+                        String userId = result.getUser().getUid();
                         User newUser = new User(userId, email, username, fullName);
                         userRepository.createUser(newUser)
                                 .addOnCompleteListener(createTask -> {
-                                    showLoading(false);
-                                    if (createTask.isSuccessful()) {
-                                        Toast.makeText(this, "Registration successful!", Toast.LENGTH_SHORT).show();
-                                        navigateToMain();
-                                    } else {
-                                        Toast.makeText(this, "Registration successful but failed to create profile", Toast.LENGTH_SHORT).show();
+                                    if (!isNavigating && isLoading) {
+                                        showLoading(false);
+                                        isLoading = false;
+                                        isNavigating = true;
+                                        if (createTask.isSuccessful()) {
+                                            Toast.makeText(this, "Registration successful!", Toast.LENGTH_SHORT).show();
+                                            navigateToMain();
+                                        } else {
+                                            // Auth successful but Firestore failed - still allow login
+                                            Exception exception = createTask.getException();
+                                            if (exception != null) {
+                                                String errorMsg = exception.getMessage();
+                                                if (errorMsg != null && (errorMsg.contains("PERMISSION_DENIED") || errorMsg.contains("API has not been used"))) {
+                                                    Toast.makeText(this, "Registration successful! Please enable Firestore API in Firebase Console.", Toast.LENGTH_LONG).show();
+                                                } else {
+                                                    Toast.makeText(this, "Registration successful but failed to create profile. You can still login.", Toast.LENGTH_LONG).show();
+                                                }
+                                            } else {
+                                                Toast.makeText(this, "Registration successful but failed to create profile. You can still login.", Toast.LENGTH_LONG).show();
+                                            }
+                                            navigateToMain();
+                                        }
+                                    }
+                                })
+                                .addOnFailureListener(e -> {
+                                    // Ensure loading is hidden even if onComplete doesn't fire
+                                    if (!isNavigating && isLoading) {
+                                        showLoading(false);
+                                        isLoading = false;
+                                        isNavigating = true;
+                                        Toast.makeText(this, "Registration successful but failed to create profile. You can still login.", Toast.LENGTH_LONG).show();
                                         navigateToMain();
                                     }
                                 });
                     } else {
-                        showLoading(false);
-                        String errorMessage = getErrorMessage(task.getException());
-                        showError(errorMessage);
+                        if (isLoading) {
+                            showLoading(false);
+                            isLoading = false;
+                            String errorMessage = getErrorMessage(task.getException());
+                            showError(errorMessage);
+                        }
                     }
                 });
     }
@@ -187,6 +253,30 @@ public class RegisterActivity extends AppCompatActivity {
     private void showLoading(boolean show) {
         progressBar.setVisibility(show ? View.VISIBLE : View.GONE);
         btnRegister.setEnabled(!show);
+        // Disable login link khi đang loading
+        if (tvLoginLink != null) {
+            tvLoginLink.setEnabled(!show);
+            tvLoginLink.setAlpha(show ? 0.5f : 1.0f);
+        }
+    }
+    
+    private void cancelRegistration() {
+        isLoading = false;
+        showLoading(false);
+        
+        // Cancel timeout
+        if (timeoutRunnable != null) {
+            handler.removeCallbacks(timeoutRunnable);
+        }
+        
+        // Note: Firebase Tasks không thể cancel trực tiếp, nhưng chúng ta đã check isLoading flag
+        // Nếu user đã đăng ký thành công, sẽ tự động login khi vào LoginActivity
+    }
+    
+    private void navigateToLogin() {
+        Intent intent = new Intent(RegisterActivity.this, LoginActivity.class);
+        startActivity(intent);
+        finish();
     }
     
     private void navigateToMain() {
@@ -194,6 +284,15 @@ public class RegisterActivity extends AppCompatActivity {
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
         finish();
+    }
+    
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // Clean up timeout khi activity bị destroy
+        if (timeoutRunnable != null) {
+            handler.removeCallbacks(timeoutRunnable);
+        }
     }
 }
 

@@ -83,7 +83,11 @@ public class UserRepository {
                     Log.d(TAG, "User created successfully: " + user.getUserId());
                 })
                 .addOnFailureListener(e -> {
-                    Log.e(TAG, "Error creating user", e);
+                    Log.e(TAG, "Error creating user: " + user.getUserId(), e);
+                    // Log chi tiết lỗi để debug
+                    if (e.getMessage() != null) {
+                        Log.e(TAG, "Error message: " + e.getMessage());
+                    }
                 });
     }
     
