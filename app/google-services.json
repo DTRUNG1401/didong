@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "553331203872",
+    "project_id": "friendzy-68a48",
+    "storage_bucket": "friendzy-68a48.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:553331203872:android:b6dd07e5ea6fb10c688145",
+        "android_client_info": {
+          "package_name": "com.example.friendzy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCVyezywLDtoHvPFL0E9INJptwC6RWYMo4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
