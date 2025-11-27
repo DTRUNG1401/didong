@@ -2,6 +2,8 @@ package com.example.friendzy.ui.auth;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.Toast;
@@ -9,6 +11,8 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.friendzy.R;
 import com.example.friendzy.auth.AuthRepository;
+import com.example.friendzy.models.User;
+import com.example.friendzy.repositories.UserRepository;
 import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
 import com.google.android.gms.auth.api.signin.GoogleSignInClient;
@@ -26,7 +30,10 @@ public class LoginActivity extends AppCompatActivity {
     private MaterialButton btnLogin, btnGoogleSignIn;
     private View progressBar;
     private AuthRepository authRepository;
+    private UserRepository userRepository;
     private GoogleSignInClient googleSignInClient;
+    private Handler handler;
+    private Runnable timeoutRunnable;
     private static final int RC_SIGN_IN = 9001;
     
     @Override
@@ -36,6 +43,8 @@ public class LoginActivity extends AppCompatActivity {
         
         // Check if user is already logged in
         authRepository = new AuthRepository();
+        userRepository = new UserRepository();
+        handler = new Handler(Looper.getMainLooper());
         if (authRepository.isUserLoggedIn()) {
             navigateToMain();
             return;
@@ -91,11 +100,16 @@ public class LoginActivity extends AppCompatActivity {
         
         authRepository.loginWithEmail(email, password)
                 .addOnCompleteListener(task -> {
-                    showLoading(false);
                     if (task.isSuccessful()) {
+                        // Đăng nhập thành công → vào trang chủ ngay
+                        showLoading(false);
                         Toast.makeText(this, "Login successful!", Toast.LENGTH_SHORT).show();
                         navigateToMain();
+                        
+                        // Kiểm tra và tạo user document trong background (không block)
+                        checkAndCreateUserProfileInBackground();
                     } else {
+                        showLoading(false);
                         String errorMessage = getErrorMessage(task.getException());
                         showError(errorMessage);
                     }
@@ -128,13 +142,113 @@ public class LoginActivity extends AppCompatActivity {
         showLoading(true);
         authRepository.signInWithGoogle(idToken)
                 .addOnCompleteListener(task -> {
-                    showLoading(false);
                     if (task.isSuccessful()) {
-                        Toast.makeText(this, "Google sign in successful!", Toast.LENGTH_SHORT).show();
+                        // Đăng nhập thành công → vào trang chủ ngay
+                        showLoading(false);
+                        Toast.makeText(this, "Login successful!", Toast.LENGTH_SHORT).show();
                         navigateToMain();
+                        
+                        // Kiểm tra và tạo user document trong background (không block)
+                        checkAndCreateUserProfileInBackground();
                     } else {
+                        showLoading(false);
                         showError("Google authentication failed");
                     }
+                });
+    }
+    
+    /**
+     * Kiểm tra user document có tồn tại trong Firestore không (trong background)
+     * Nếu chưa có, tạo user document mới
+     * Nếu fail hoặc timeout → sign out và quay lại login
+     */
+    private void checkAndCreateUserProfileInBackground() {
+        if (authRepository.getCurrentUser() == null) {
+            return;
+        }
+        
+        String userId = authRepository.getCurrentUser().getUid();
+        String email = authRepository.getCurrentUser().getEmail();
+        String displayName = authRepository.getCurrentUser().getDisplayName();
+        
+        // Timeout 10 giây - nếu không phản hồi thì sign out và quay lại login
+        timeoutRunnable = () -> {
+            // Timeout - Firestore không phản hồi
+            authRepository.signOut();
+            runOnUiThread(() -> {
+                showError("Connection timeout. Please check your internet and try again.");
+            });
+        };
+        handler.postDelayed(timeoutRunnable, 10000); // 10 seconds timeout
+        
+        // Kiểm tra user document có tồn tại không
+        userRepository.getUser(userId)
+                .addOnCompleteListener(task -> {
+                    // Cancel timeout
+                    if (timeoutRunnable != null) {
+                        handler.removeCallbacks(timeoutRunnable);
+                    }
+                    
+                    if (task.isSuccessful() && task.getResult() != null) {
+                        // User document đã tồn tại - OK
+                        // Không cần làm gì, user đã vào app rồi
+                    } else {
+                        // User document chưa tồn tại, tạo mới
+                        createUserProfileInBackground(userId, email, displayName);
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    // Cancel timeout
+                    if (timeoutRunnable != null) {
+                        handler.removeCallbacks(timeoutRunnable);
+                    }
+                    
+                    // Firestore fail → sign out và quay lại login
+                    authRepository.signOut();
+                    runOnUiThread(() -> {
+                        String errorMsg = e.getMessage();
+                        if (errorMsg != null && (errorMsg.contains("PERMISSION_DENIED") || errorMsg.contains("API has not been used"))) {
+                            showError("Firestore API is not enabled. Please enable it in Firebase Console.");
+                        } else {
+                            showError("Failed to load profile. Please try again.");
+                        }
+                    });
+                });
+    }
+    
+    /**
+     * Tạo user document mới trong Firestore (trong background)
+     */
+    private void createUserProfileInBackground(String userId, String email, String displayName) {
+        // Tạo username từ email (lấy phần trước @)
+        String username = email != null && email.contains("@") 
+                ? email.substring(0, email.indexOf("@")) 
+                : "user_" + userId.substring(0, 8);
+        
+        // Nếu displayName null, dùng username
+        if (displayName == null || displayName.isEmpty()) {
+            displayName = username;
+        }
+        
+        User newUser = new User(userId, email != null ? email : "", username, displayName);
+        userRepository.createUser(newUser)
+                .addOnCompleteListener(createTask -> {
+                    if (createTask.isSuccessful()) {
+                        // Profile created successfully - OK
+                    } else {
+                        // Profile creation failed → sign out và quay lại login
+                        authRepository.signOut();
+                        runOnUiThread(() -> {
+                            showError("Failed to create profile. Please try again.");
+                        });
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    // Profile creation failed → sign out và quay lại login
+                    authRepository.signOut();
+                    runOnUiThread(() -> {
+                        showError("Failed to create profile. Please try again.");
+                    });
                 });
     }
     
@@ -203,6 +317,15 @@ public class LoginActivity extends AppCompatActivity {
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
         finish();
+    }
+    
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // Clean up timeout khi activity bị destroy
+        if (timeoutRunnable != null) {
+            handler.removeCallbacks(timeoutRunnable);
+        }
     }
 }
 
