@@ -13,6 +13,7 @@ import com.example.friendzy.ui.auth.LoginActivity;
 import com.example.friendzy.ui.create.CreatePostFragment;
 import com.example.friendzy.ui.home.HomeFragment;
 import com.example.friendzy.ui.notifications.NotificationsFragment;
+import com.example.friendzy.ui.SampleDataActivity;
 import com.example.friendzy.ui.profile.ProfileActivity;
 import com.example.friendzy.ui.search.SearchFragment;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -24,6 +25,7 @@ public class MainActivity extends AppCompatActivity {
     private BottomNavigationView bottomNavigation;
     private Fragment currentFragment;
     private LinearLayout searchContainer;
+    private View logoView;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,6 +56,7 @@ public class MainActivity extends AppCompatActivity {
     private void initViews() {
         bottomNavigation = findViewById(R.id.bottomNavigation);
         searchContainer = findViewById(R.id.searchContainer);
+        logoView = findViewById(R.id.tvLogo);
     }
     
     private void setupSearchBar() {
@@ -61,6 +64,15 @@ public class MainActivity extends AppCompatActivity {
             searchContainer.setOnClickListener(v -> {
                 // Navigate to Search fragment
                 bottomNavigation.setSelectedItemId(R.id.nav_search);
+            });
+        }
+        
+        // Long press logo to open Sample Data Generator (for development)
+        if (logoView != null) {
+            logoView.setOnLongClickListener(v -> {
+                Intent intent = new Intent(MainActivity.this, SampleDataActivity.class);
+                startActivity(intent);
+                return true;
             });
         }
     }

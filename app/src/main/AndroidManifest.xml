@@ -43,6 +43,10 @@
             android:name=".ui.profile.EditProfileActivity"
             android:exported="false"
             android:theme="@style/Theme.Friendzy" />
+        <activity
+            android:name=".ui.SampleDataActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Friendzy" />
     </application>
 
 </manifest>
