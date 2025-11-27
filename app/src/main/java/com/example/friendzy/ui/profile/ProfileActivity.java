@@ -143,8 +143,22 @@ public class ProfileActivity extends AppCompatActivity {
                         displayUserProfile(user);
                         loadUserCounts();
                     } else {
-                        Toast.makeText(this, "Failed to load profile", Toast.LENGTH_SHORT).show();
-                        finish();
+                        String errorMessage = "Failed to load profile";
+                        if (task.getException() != null) {
+                            Exception exception = task.getException();
+                            String message = exception.getMessage();
+                            if (message != null) {
+                                if (message.contains("PERMISSION_DENIED") || message.contains("API has not been used")) {
+                                    errorMessage = "Firestore API is not enabled. Please enable it in Firebase Console.";
+                                } else if (message.contains("network")) {
+                                    errorMessage = "Network error. Please check your connection.";
+                                } else {
+                                    errorMessage = "Error: " + message;
+                                }
+                            }
+                        }
+                        Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
+                        // Don't finish, let user see the error and go back manually
                     }
                 });
     }

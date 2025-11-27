@@ -48,6 +48,13 @@ public class UserRepository {
                         DocumentSnapshot document = task.getResult();
                         if (document.exists()) {
                             return User.fromDocument(document);
+                        } else {
+                            Log.w(TAG, "User document does not exist: " + userId);
+                        }
+                    } else {
+                        Exception exception = task.getException();
+                        if (exception != null) {
+                            Log.e(TAG, "Error getting user: " + userId, exception);
                         }
                     }
                     return null;
