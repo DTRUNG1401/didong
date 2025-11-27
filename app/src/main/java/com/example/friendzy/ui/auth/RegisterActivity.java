@@ -8,6 +8,8 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.friendzy.R;
 import com.example.friendzy.auth.AuthRepository;
+import com.example.friendzy.models.User;
+import com.example.friendzy.repositories.UserRepository;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -19,6 +21,7 @@ public class RegisterActivity extends AppCompatActivity {
     private MaterialButton btnRegister;
     private View progressBar;
     private AuthRepository authRepository;
+    private UserRepository userRepository;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -26,6 +29,7 @@ public class RegisterActivity extends AppCompatActivity {
         setContentView(R.layout.activity_register);
         
         authRepository = new AuthRepository();
+        userRepository = new UserRepository();
         
         initViews();
         setupClickListeners();
@@ -73,12 +77,23 @@ public class RegisterActivity extends AppCompatActivity {
         
         authRepository.registerWithEmail(email, password)
                 .addOnCompleteListener(task -> {
-                    showLoading(false);
                     if (task.isSuccessful()) {
-                        Toast.makeText(this, "Registration successful!", Toast.LENGTH_SHORT).show();
-                        // TODO: Save user profile to Firestore (fullName, username)
-                        navigateToMain();
+                        // Create user document in Firestore
+                        String userId = task.getResult().getUser().getUid();
+                        User newUser = new User(userId, email, username, fullName);
+                        userRepository.createUser(newUser)
+                                .addOnCompleteListener(createTask -> {
+                                    showLoading(false);
+                                    if (createTask.isSuccessful()) {
+                                        Toast.makeText(this, "Registration successful!", Toast.LENGTH_SHORT).show();
+                                        navigateToMain();
+                                    } else {
+                                        Toast.makeText(this, "Registration successful but failed to create profile", Toast.LENGTH_SHORT).show();
+                                        navigateToMain();
+                                    }
+                                });
                     } else {
+                        showLoading(false);
                         String errorMessage = getErrorMessage(task.getException());
                         showError(errorMessage);
                     }

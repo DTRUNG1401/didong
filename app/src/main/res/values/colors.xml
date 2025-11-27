@@ -20,4 +20,7 @@
     
     <!-- Error Color -->
     <color name="error">#F44336</color>
+    
+    <!-- Divider Color -->
+    <color name="divider">#E0E0E0</color>
 </resources>
