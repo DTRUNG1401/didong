@@ -1,3 +1,40 @@
 <resources>
     <string name="app_name">Friendzy</string>
+    
+    <!-- Login Screen -->
+    <string name="login_title">Welcome to Friendzy</string>
+    <string name="login_subtitle">Connect with friends and share your moments</string>
+    <string name="email_hint">Email</string>
+    <string name="password_hint">Password</string>
+    <string name="login_button">Log In</string>
+    <string name="register_link">Don\'t have an account? Sign Up</string>
+    <string name="google_sign_in">Continue with Google</string>
+    <string name="or_divider">OR</string>
+    
+    <!-- Register Screen -->
+    <string name="register_title">Create Account</string>
+    <string name="register_subtitle">Join Friendzy and start sharing</string>
+    <string name="username_hint">Username</string>
+    <string name="full_name_hint">Full Name</string>
+    <string name="confirm_password_hint">Confirm Password</string>
+    <string name="register_button">Sign Up</string>
+    <string name="login_link">Already have an account? Log In</string>
+    
+    <!-- Validation Messages -->
+    <string name="error_email_required">Email is required</string>
+    <string name="error_email_invalid">Please enter a valid email</string>
+    <string name="error_password_required">Password is required</string>
+    <string name="error_password_short">Password must be at least 6 characters</string>
+    <string name="error_password_mismatch">Passwords do not match</string>
+    <string name="error_username_required">Username is required</string>
+    <string name="error_full_name_required">Full name is required</string>
+    
+    <!-- Error Messages -->
+    <string name="error_login_failed">Login failed. Please check your credentials.</string>
+    <string name="error_register_failed">Registration failed. Please try again.</string>
+    <string name="error_network">Network error. Please check your connection.</string>
+    <string name="error_unknown">An unexpected error occurred</string>
+    
+    <!-- Loading -->
+    <string name="loading">Loading…</string>
 </resources>

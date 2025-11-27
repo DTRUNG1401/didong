@@ -1,0 +1,409 @@
+# Friendzy - Flow Xây Dựng Dự Án
+
+## GIAI ĐOẠN 1: SETUP CƠ BẢN & KIẾN TRÚC
+
+### Bước 1.1: Cấu hình Firebase
+
+- [x] Tích hợp Google Services plugin
+- [x] Thêm file `google-services.json`
+- [x] Cấu hình Firebase Auth dependency
+- [x] Khởi tạo Firebase trong Application class
+- [x] Cấu hình Firebase Storage cho upload ảnh/video (dependency đã thêm)
+- [x] Cấu hình Firestore Database (với offline persistence)
+- [x] Cấu hình Firebase Cloud Messaging (FCM) cho push notifications (dependency đã thêm)
+
+### Bước 1.2: Thiết kế kiến trúc dữ liệu
+
+- [x] Thiết kế Firestore collections:
+  - `users` - Thông tin người dùng
+  - `posts` - Bài viết
+  - `comments` - Bình luận
+  - `likes` - Lượt thích
+  - `follows` - Quan hệ follow
+  - `stories` - Stories/Reels
+  - `messages` - Tin nhắn
+  - `notifications` - Thông báo
+  - `hashtags` - Hashtag trending
+- [x] Thiết kế Storage structure:
+  - `posts/{postId}/images/`
+  - `posts/{postId}/videos/`
+  - `users/{userId}/avatar/`
+  - `stories/{userId}/{storyId}/`
+  - `messages/{chatId}/media/`
+
+**Xem chi tiết trong file `DATABASE_ARCHITECTURE.md`**
+
+### Bước 1.3: Setup Project Structure
+
+- [x] Tạo package structure:
+  - `auth` - Authentication
+  - `models` - Data models
+  - `ui` - Activities, Fragments
+  - `adapters` - RecyclerView adapters
+  - `utils` - Utilities (image compression, etc.)
+  - `repositories` - Data repositories
+  - `services` - Background services
+- [x] Setup Material Design theme
+- [x] Cấu hình Dark Mode support
+
+---
+
+## GIAI ĐOẠN 2: AUTHENTICATION & USER MANAGEMENT
+
+### Bước 2.1: Đăng ký / Đăng nhập
+
+- [x] Tạo UI cho màn hình Login
+- [x] Tạo UI cho màn hình Register
+- [x] Implement Email/Password authentication
+- [x] Implement Google Sign-In (cần cấu hình Web Client ID trong Firebase Console)
+- [ ] Implement Facebook Login (optional - để sau)
+- [ ] Implement OTP SMS (optional - để sau)
+- [x] Xử lý validation form
+- [x] Xử lý error handling
+
+### Bước 2.2: Profile Management
+
+- [ ] Tạo màn hình Profile cá nhân
+- [ ] Hiển thị thông tin: avatar, username, bio
+- [ ] Upload và cập nhật avatar
+- [ ] Chỉnh sửa profile (username, bio, thông tin cơ bản)
+- [ ] Hiển thị danh sách bài viết của user
+- [ ] Hiển thị số lượng followers/following
+- [ ] Xem profile người khác
+
+### Bước 2.3: Follow/Unfollow System
+
+- [ ] Implement logic follow/unfollow
+- [ ] Tạo màn hình danh sách followers
+- [ ] Tạo màn hình danh sách following
+- [ ] Cập nhật số lượng follow realtime
+- [ ] Gợi ý bạn bè (Friend Suggestions):
+  - Dựa trên danh bạ
+  - Dựa trên bạn bè chung
+  - Dựa trên tương tác
+
+---
+
+## GIAI ĐOẠN 3: CORE FEATURES - POSTS & FEED
+
+### Bước 3.1: Tạo Bài Viết (Post)
+
+- [ ] Tạo màn hình Create Post
+- [ ] Chọn ảnh từ gallery hoặc chụp ảnh
+- [ ] Chọn video từ gallery
+- [ ] Resize/Compress ảnh trước upload
+- [ ] Compress video (bắt buộc)
+- [ ] Thêm caption/description
+- [ ] Thêm hashtag (#)
+- [ ] Tag bạn bè (mention)
+- [ ] Upload lên Firebase Storage
+- [ ] Lưu metadata vào Firestore
+- [ ] Lưu draft bài viết (nếu user thoát app)
+
+### Bước 3.2: Feed (Home)
+
+- [ ] Tạo màn hình Feed
+- [ ] Hiển thị bài viết của bạn bè
+- [ ] Implement pagination + lazy loading
+- [ ] Sắp xếp theo thời gian hoặc thuật toán
+- [ ] Implement pull-to-refresh
+- [ ] Loading skeleton states
+- [ ] Cache feed để xem offline
+- [ ] Preload hình ảnh
+
+### Bước 3.3: Tương Tác với Bài Viết
+
+- [ ] Like/Unlike bài viết
+- [ ] Hiển thị số lượng likes
+- [ ] Comment bài viết:
+  - Tạo màn hình comment
+  - Hiển thị danh sách comments
+  - Reply comment
+- [ ] Share bài viết
+- [ ] Bookmark/Save posts
+- [ ] Xem chi tiết bài viết
+
+### Bước 3.4: Edit & Delete Post
+
+- [ ] Chỉnh sửa description sau khi đăng
+- [ ] Xóa bài viết
+- [ ] Xóa comment
+
+---
+
+## GIAI ĐOẠN 4: STORIES & REELS
+
+### Bước 4.1: Stories Feature
+
+- [ ] Tạo màn hình Stories
+- [ ] Upload ảnh/video cho story
+- [ ] Hiển thị stories ở đầu feed
+- [ ] Story viewer (xem story)
+- [ ] Auto-expire sau 24h
+- [ ] Xem ai đã xem story
+
+### Bước 4.2: Reels Feature
+
+- [ ] Tạo màn hình Reels (vertical scroll)
+- [ ] Upload video ngắn
+- [ ] Play/pause video
+- [ ] Tương tác (like, comment) trên Reels
+- [ ] Share Reels
+
+---
+
+## GIAI ĐOẠN 5: SEARCH & DISCOVERY
+
+### Bước 5.1: Tìm Kiếm
+
+- [ ] Tạo màn hình Search
+- [ ] Tìm kiếm người dùng (username, name)
+- [ ] Tìm kiếm bài viết
+- [ ] Tìm kiếm hashtag
+- [ ] Search suggestions
+- [ ] Search history
+
+### Bước 5.2: Explore/Trending
+
+- [ ] Tạo màn hình Explore
+- [ ] Hiển thị nội dung trending
+- [ ] Hashtag trending
+- [ ] Bài viết phổ biến
+- [ ] Gợi ý nội dung dựa trên:
+  - Tương tác
+  - Hashtag
+  - Bạn bè follow chung
+
+---
+
+## GIAI ĐOẠN 6: MESSAGING & CHAT
+
+### Bước 6.1: Chat System
+
+- [ ] Tạo màn hình danh sách conversations
+- [ ] Tạo màn hình chat 1-1
+- [ ] Gửi tin nhắn text
+- [ ] Gửi ảnh/video trong chat
+- [ ] Real-time messaging với Firestore
+- [ ] Typing indicator
+- [ ] Seen message (đã xem)
+- [ ] Trạng thái online/offline
+- [ ] Last seen
+
+### Bước 6.2: Push Notifications cho Chat
+
+- [ ] Cấu hình FCM
+- [ ] Gửi notification khi có tin nhắn mới
+- [ ] Xử lý notification khi app đang chạy
+- [ ] Xử lý notification khi app đóng
+
+---
+
+## GIAI ĐOẠN 7: NOTIFICATIONS
+
+### Bước 7.1: Notification System
+
+- [ ] Tạo màn hình Notifications
+- [ ] Hiển thị các loại thông báo:
+  - Like bài viết
+  - Comment bài viết
+  - Follow bạn
+  - Mention trong comment
+  - Tin nhắn mới
+- [ ] Real-time updates
+- [ ] Mark as read
+- [ ] Push notifications cho tất cả events
+
+---
+
+## GIAI ĐOẠN 8: PRIVACY & SECURITY
+
+### Bước 8.1: Quản Lý Quyền Riêng Tư
+
+- [ ] Cài đặt privacy:
+  - Ai xem được bài viết (Public/Private)
+  - Ai follow được bạn
+  - Ai xem được stories
+- [ ] Block user
+- [ ] Unblock user
+- [ ] Report user
+- [ ] Report bài viết
+
+### Bước 8.2: Firestore Security Rules
+
+- [ ] Viết Security Rules cho users:
+  - User chỉ edit profile chính họ
+  - User không thể chỉnh sửa dữ liệu người khác
+- [ ] Security Rules cho posts:
+  - Bài viết thuộc đúng userId
+  - Chỉ owner mới edit/delete được
+- [ ] Security Rules cho comments, likes
+- [ ] Security Rules cho messages
+- [ ] Test security rules
+
+### Bước 8.3: Anti-Spam & Rate Limiting
+
+- [ ] Rate limiting cho like/comment
+- [ ] Chống spam bot:
+  - Kiểm tra thời gian đăng ký
+  - Giới hạn follow nhanh
+  - Giới hạn số bài viết/ngày
+- [ ] Multi-login detection
+- [ ] Thông báo khi đăng nhập thiết bị khác
+
+---
+
+## GIAI ĐOẠN 9: ADMIN & MODERATION
+
+### Bước 9.1: Admin Panel (Simple)
+
+- [ ] Tạo màn hình Admin (chỉ admin mới vào được)
+- [ ] Quản lý người dùng bị report
+- [ ] Quản lý bài viết vi phạm
+- [ ] Quản lý spam account
+- [ ] Ban/Unban user
+- [ ] Xóa bài viết vi phạm
+
+---
+
+## GIAI ĐOẠN 10: OPTIMIZATION & PERFORMANCE
+
+### Bước 10.1: Image & Video Optimization
+
+- [ ] Implement image compression:
+  - Resize ảnh trước upload
+  - Giảm chất lượng phù hợp
+- [ ] Implement video compression:
+  - Compress video bắt buộc
+  - Giảm resolution nếu cần
+- [ ] Lazy loading cho images
+- [ ] Image caching
+- [ ] Progressive image loading
+
+### Bước 10.2: Performance Optimization
+
+- [ ] Pagination cho tất cả danh sách
+- [ ] Lazy loading cho RecyclerView
+- [ ] Cache data offline (Firestore offline persistence)
+- [ ] Optimize database queries
+- [ ] Reduce unnecessary network calls
+- [ ] Memory leak prevention
+
+### Bước 10.3: UX Improvements
+
+- [ ] Loading states (skeleton loaders)
+- [ ] Error handling với user-friendly messages
+- [ ] Empty states
+- [ ] Smooth animations
+- [ ] Pull-to-refresh
+- [ ] Swipe gestures
+
+---
+
+## GIAI ĐOẠN 11: ANALYTICS & ADDITIONAL FEATURES
+
+### Bước 11.1: User Analytics (Optional)
+
+- [ ] Tạo màn hình Analytics cho user
+- [ ] Thống kê lượt like
+- [ ] Thống kê lượt comment
+- [ ] Thống kê lượt follow
+- [ ] Thống kê lượt view (cho stories/reels)
+
+### Bước 11.2: Additional Features
+
+- [ ] Verify badge (optional)
+- [ ] Edit bài viết sau khi đăng
+- [ ] Xem chi tiết người follow/following
+- [ ] Advanced search filters
+
+---
+
+## GIAI ĐOẠN 12: TESTING & POLISH
+
+### Bước 12.1: Testing
+
+- [ ] Unit tests cho business logic
+- [ ] Integration tests
+- [ ] UI tests cho các màn hình chính
+- [ ] Test trên nhiều thiết bị
+- [ ] Test với network conditions khác nhau
+- [ ] Test offline mode
+
+### Bước 12.2: Final Polish
+
+- [ ] Fix bugs
+- [ ] Optimize performance
+- [ ] Improve UI/UX
+- [ ] Add animations
+- [ ] Accessibility improvements
+- [ ] Localization (nếu cần)
+
+---
+
+## GIAI ĐOẠN 13: DEPLOYMENT
+
+### Bước 13.1: Pre-Launch
+
+- [ ] Setup Firebase production environment
+- [ ] Review và update Security Rules
+- [ ] Setup monitoring (Firebase Analytics, Crashlytics)
+- [ ] Prepare app store assets (screenshots, description)
+- [ ] Beta testing
+
+### Bước 13.2: Launch
+
+- [ ] Build release APK/AAB
+- [ ] Upload lên Google Play Store
+- [ ] Monitor crashes và performance
+- [ ] Collect user feedback
+
+---
+
+## LƯU Ý QUAN TRỌNG
+
+1. **Security Rules**: Đây là phần CỰC KỲ quan trọng, không được bỏ qua. Nhiều app bị lộ dữ liệu vì quên phần này.
+
+2. **Video Compression**: Bắt buộc phải compress video trước upload, nếu không Firebase Storage sẽ tốn rất nhiều chi phí.
+
+3. **Pagination**: Luôn implement pagination cho mọi danh sách để app không bị lag.
+
+4. **Offline Support**: Sử dụng Firestore offline persistence để user có thể xem một phần nội dung khi offline.
+
+5. **Error Handling**: Luôn xử lý các trường hợp lỗi và hiển thị thông báo rõ ràng cho user.
+
+6. **Testing**: Test kỹ trên nhiều thiết bị và điều kiện mạng khác nhau trước khi release.
+
+---
+
+## THỨ TỰ ƯU TIÊN
+
+**Phase 1 (MVP - Minimum Viable Product):**
+
+- Authentication
+- Profile
+- Create Post
+- Feed
+- Like/Comment
+- Follow/Unfollow
+- Basic Search
+
+**Phase 2:**
+
+- Stories
+- Chat
+- Notifications
+- Explore/Trending
+
+**Phase 3:**
+
+- Reels
+- Advanced features
+- Admin panel
+- Analytics
+
+**Phase 4:**
+
+- Polish & Optimization
+- Security hardening
+- Testing & Bug fixes
