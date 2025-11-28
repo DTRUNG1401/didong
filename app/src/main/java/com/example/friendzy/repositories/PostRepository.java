@@ -1,5 +1,6 @@
 package com.example.friendzy.repositories;
 
+import android.net.Uri;
 import android.util.Log;
 import com.example.friendzy.models.Post;
 import com.google.android.gms.tasks.Task;
@@ -11,6 +12,10 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.QuerySnapshot;
+import com.google.firebase.storage.FirebaseStorage;
+import com.google.firebase.storage.OnProgressListener;
+import com.google.firebase.storage.StorageReference;
+import com.google.firebase.storage.UploadTask;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,10 +32,19 @@ public class PostRepository {
     
     private final FirebaseFirestore firestore;
     private final FirebaseAuth auth;
+    private final FirebaseStorage storage;
     
     public PostRepository() {
         this.firestore = FirebaseFirestore.getInstance();
         this.auth = FirebaseAuth.getInstance();
+        this.storage = FirebaseStorage.getInstance();
+    }
+    
+    /**
+     * Get Firestore instance (for updating posts)
+     */
+    public FirebaseFirestore getFirestore() {
+        return firestore;
     }
     
     /**
@@ -236,5 +250,103 @@ public class PostRepository {
                     }
                     throw task.getException();
                 });
+    }
+    
+    /**
+     * Upload ảnh lên Firebase Storage
+     * @param postId ID của post
+     * @param imageUri URI của ảnh
+     * @param imageIndex Index của ảnh (0, 1, 2...)
+     * @param progressListener Listener để theo dõi tiến trình upload
+     * @return Task trả về download URL của ảnh
+     */
+    public Task<String> uploadPostImage(String postId, Uri imageUri, int imageIndex, 
+                                         OnProgressListener<UploadTask.TaskSnapshot> progressListener) {
+        String userId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (userId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        StorageReference imageRef = storage.getReference()
+                .child("posts")
+                .child(postId)
+                .child("images")
+                .child("image_" + imageIndex + ".jpg");
+        
+        com.google.firebase.storage.StorageMetadata metadata = 
+                new com.google.firebase.storage.StorageMetadata.Builder()
+                        .setContentType("image/jpeg")
+                        .setCustomMetadata("postId", postId)
+                        .setCustomMetadata("userId", userId)
+                        .setCustomMetadata("imageIndex", String.valueOf(imageIndex))
+                        .build();
+        
+        UploadTask uploadTask = imageRef.putFile(imageUri, metadata);
+        
+        if (progressListener != null) {
+            uploadTask.addOnProgressListener(progressListener);
+        }
+        
+        return uploadTask.continueWithTask(task -> {
+            if (!task.isSuccessful()) {
+                Log.e(TAG, "Error uploading image", task.getException());
+                throw task.getException();
+            }
+            return imageRef.getDownloadUrl();
+        }).continueWith(task -> {
+            if (!task.isSuccessful()) {
+                Log.e(TAG, "Error getting download URL", task.getException());
+                throw task.getException();
+            }
+            return task.getResult().toString();
+        });
+    }
+    
+    /**
+     * Upload video lên Firebase Storage
+     * @param postId ID của post
+     * @param videoUri URI của video
+     * @param progressListener Listener để theo dõi tiến trình upload
+     * @return Task trả về download URL của video
+     */
+    public Task<String> uploadPostVideo(String postId, Uri videoUri, 
+                                        OnProgressListener<UploadTask.TaskSnapshot> progressListener) {
+        String userId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (userId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        StorageReference videoRef = storage.getReference()
+                .child("posts")
+                .child(postId)
+                .child("videos")
+                .child("video.mp4");
+        
+        com.google.firebase.storage.StorageMetadata metadata = 
+                new com.google.firebase.storage.StorageMetadata.Builder()
+                        .setContentType("video/mp4")
+                        .setCustomMetadata("postId", postId)
+                        .setCustomMetadata("userId", userId)
+                        .build();
+        
+        UploadTask uploadTask = videoRef.putFile(videoUri, metadata);
+        
+        if (progressListener != null) {
+            uploadTask.addOnProgressListener(progressListener);
+        }
+        
+        return uploadTask.continueWithTask(task -> {
+            if (!task.isSuccessful()) {
+                Log.e(TAG, "Error uploading video", task.getException());
+                throw task.getException();
+            }
+            return videoRef.getDownloadUrl();
+        }).continueWith(task -> {
+            if (!task.isSuccessful()) {
+                Log.e(TAG, "Error getting download URL", task.getException());
+                throw task.getException();
+            }
+            return task.getResult().toString();
+        });
     }
 }

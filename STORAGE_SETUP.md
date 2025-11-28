@@ -63,8 +63,12 @@ service firebase.storage {
     // Cho phép user đọc/ghi posts của chính họ
     match /posts/{postId}/{allPaths=**} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null &&
-        request.resource.metadata.userId == request.auth.uid;
+      allow write: if request.auth != null && (
+        // Check metadata first (faster) - userId is set in upload metadata
+        request.resource.metadata.userId == request.auth.uid ||
+        // Fallback to Firestore document check (for existing posts)
+        firestore.get(/databases/(default)/documents/posts/$(postId)).data.userId == request.auth.uid
+      );
     }
 
     // Cho phép user đọc/ghi stories của chính họ

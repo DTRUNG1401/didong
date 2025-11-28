@@ -75,4 +75,28 @@
     <string name="days_ago">days ago</string>
     <string name="day_ago">day ago</string>
     <string name="just_now">Just now</string>
+    
+    <!-- Create Post Screen -->
+    <string name="add_photo_or_video">Add Photo or Video</string>
+    <string name="tap_to_select_media">Tap to select from gallery or camera</string>
+    <string name="caption">Caption</string>
+    <string name="write_a_caption">Write a caption...</string>
+    <string name="hashtag_mention_hint">Use # for hashtags and @ for mentions</string>
+    <string name="share_post">Share Post</string>
+    <string name="uploading">Uploading...</string>
+    <string name="image_preview">Image preview</string>
+    <string name="video_preview">Video preview</string>
+    <string name="add_media">Add media</string>
+    <string name="error_no_media">Please select a photo or video</string>
+    <string name="error_upload_failed">Failed to upload post. Please try again.</string>
+    <string name="post_uploaded">Post uploaded successfully!</string>
+    <string name="saving_draft">Saving draft...</string>
+    <string name="draft_saved">Draft saved</string>
+    <string name="select_image">Select Image</string>
+    <string name="select_video">Select Video</string>
+    <string name="take_photo">Take Photo</string>
+    <string name="record_video">Record Video</string>
+    <string name="cancel">Cancel</string>
+    <string name="compressing_media">Compressing media...</string>
+    <string name="processing">Processing...</string>
 </resources>
