@@ -122,29 +122,65 @@ public class UserRepository {
      * Upload avatar lên Firebase Storage
      */
     public Task<String> uploadAvatar(String userId, Uri imageUri) {
+        if (userId == null || imageUri == null) {
+            return Tasks.forException(new IllegalArgumentException("UserId and imageUri cannot be null"));
+        }
+        
         StorageReference avatarRef = storage.getReference()
                 .child("users")
                 .child(userId)
                 .child("avatar")
                 .child("avatar.jpg");
         
-        return avatarRef.putFile(imageUri)
+        // Thêm metadata cho file upload
+        com.google.firebase.storage.StorageMetadata metadata = new com.google.firebase.storage.StorageMetadata.Builder()
+                .setContentType("image/jpeg")
+                .setCustomMetadata("userId", userId)
+                .build();
+        
+        Log.d(TAG, "Starting avatar upload for user: " + userId);
+        Log.d(TAG, "Storage path: " + avatarRef.getPath());
+        
+        return avatarRef.putFile(imageUri, metadata)
+                .addOnProgressListener(snapshot -> {
+                    double progress = (100.0 * snapshot.getBytesTransferred()) / snapshot.getTotalByteCount();
+                    Log.d(TAG, "Upload progress: " + progress + "%");
+                })
                 .continueWithTask(task -> {
                     if (!task.isSuccessful()) {
+                        Exception exception = task.getException();
+                        if (exception != null) {
+                            Log.e(TAG, "Upload failed: " + exception.getMessage(), exception);
+                            // Kiểm tra loại lỗi cụ thể
+                            if (exception.getMessage() != null) {
+                                if (exception.getMessage().contains("404") || exception.getMessage().contains("Not Found")) {
+                                    Log.e(TAG, "Storage bucket may not exist or Storage API not enabled. Please check Firebase Console.");
+                                } else if (exception.getMessage().contains("PERMISSION_DENIED")) {
+                                    Log.e(TAG, "Storage permission denied. Please check Storage rules in Firebase Console.");
+                                }
+                            }
+                        }
                         throw task.getException();
                     }
+                    Log.d(TAG, "Upload successful, getting download URL");
                     return avatarRef.getDownloadUrl();
                 })
                 .continueWith(task -> {
                     if (task.isSuccessful()) {
                         String downloadUrl = task.getResult().toString();
+                        Log.d(TAG, "Download URL: " + downloadUrl);
                         // Cập nhật avatarUrl trong Firestore
                         Map<String, Object> updates = new HashMap<>();
                         updates.put("avatarUrl", downloadUrl);
                         updateUser(userId, updates);
                         return downloadUrl;
+                    } else {
+                        Exception exception = task.getException();
+                        if (exception != null) {
+                            Log.e(TAG, "Failed to get download URL: " + exception.getMessage(), exception);
+                        }
+                        throw task.getException();
                     }
-                    throw task.getException();
                 });
     }
     

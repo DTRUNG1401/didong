@@ -190,8 +190,39 @@ public class EditProfileActivity extends AppCompatActivity {
                         updateProfile(username, displayName, bio);
                     } else {
                         showLoading(false);
-                        Toast.makeText(this, "Failed to upload avatar", Toast.LENGTH_SHORT).show();
+                        Exception exception = task.getException();
+                        String errorMessage = "Failed to upload avatar";
+                        if (exception != null && exception.getMessage() != null) {
+                            String message = exception.getMessage();
+                            if (message.contains("404") || message.contains("Not Found")) {
+                                errorMessage = "Firebase Storage not configured. Please enable Storage in Firebase Console.";
+                            } else if (message.contains("PERMISSION_DENIED")) {
+                                errorMessage = "Storage permission denied. Please check Storage rules.";
+                            } else if (message.contains("network")) {
+                                errorMessage = "Network error. Please check your connection.";
+                            } else {
+                                errorMessage = "Upload failed: " + message;
+                            }
+                        }
+                        Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
                     }
+                })
+                .addOnFailureListener(e -> {
+                    showLoading(false);
+                    String errorMessage = "Failed to upload avatar";
+                    if (e.getMessage() != null) {
+                        String message = e.getMessage();
+                        if (message.contains("404") || message.contains("Not Found")) {
+                            errorMessage = "Firebase Storage not configured. Please enable Storage in Firebase Console.";
+                        } else if (message.contains("PERMISSION_DENIED")) {
+                            errorMessage = "Storage permission denied. Please check Storage rules.";
+                        } else if (message.contains("network")) {
+                            errorMessage = "Network error. Please check your connection.";
+                        } else {
+                            errorMessage = "Upload failed: " + message;
+                        }
+                    }
+                    Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
                 });
     }
     
