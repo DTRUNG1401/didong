@@ -36,7 +36,21 @@
 File `firestore.indexes.json` đã được tạo với các index sau:
 
 1. **follows collection**:
+
    - `followingId` (ASCENDING) + `createdAt` (DESCENDING) - cho getFollowers()
    - `followerId` (ASCENDING) + `createdAt` (DESCENDING) - cho getFollowing()
 
-Sau khi index được tạo, các query trong FollowRepository sẽ hoạt động bình thường.
+2. **posts collection**:
+
+   - `userId` (ASCENDING) + `createdAt` (DESCENDING) - cho getUserPosts() trong ProfileActivity
+
+3. **savedPosts collection**:
+   - `userId` (ASCENDING) + `createdAt` (DESCENDING) - cho getSavedPosts() trong SavedPostsFragment
+
+Sau khi index được tạo, các query sẽ hoạt động bình thường.
+
+## Lưu ý
+
+- Indexes có thể mất vài phút để được tạo và deploy
+- Bạn có thể kiểm tra trạng thái index trong Firebase Console: **Firestore Database > Indexes**
+- Nếu thấy lỗi về index, click vào link trong error log để tạo index trực tiếp

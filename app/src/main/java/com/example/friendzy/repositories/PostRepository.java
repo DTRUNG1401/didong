@@ -29,6 +29,7 @@ public class PostRepository {
     private static final String TAG = "PostRepository";
     private static final String COLLECTION_POSTS = "posts";
     private static final String COLLECTION_LIKES = "likes";
+    private static final String COLLECTION_SAVED_POSTS = "savedPosts";
     
     private final FirebaseFirestore firestore;
     private final FirebaseAuth auth;
@@ -348,5 +349,89 @@ public class PostRepository {
             }
             return task.getResult().toString();
         });
+    }
+    
+    /**
+     * Lấy danh sách bài viết đã lưu của user
+     */
+    public Task<List<Post>> getSavedPosts(String userId) {
+        return firestore.collection(COLLECTION_SAVED_POSTS)
+                .whereEqualTo("userId", userId)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .get()
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        Log.e(TAG, "Error getting saved posts", task.getException());
+                        return Tasks.forException(task.getException());
+                    }
+                    
+                    QuerySnapshot snapshot = task.getResult();
+                    if (snapshot == null || snapshot.isEmpty()) {
+                        return Tasks.forResult(new ArrayList<Post>());
+                    }
+                    
+                    // Get all post IDs
+                    List<String> postIds = new ArrayList<>();
+                    for (QueryDocumentSnapshot document : snapshot) {
+                        String postId = document.getString("postId");
+                        if (postId != null) {
+                            postIds.add(postId);
+                        }
+                    }
+                    
+                    if (postIds.isEmpty()) {
+                        return Tasks.forResult(new ArrayList<Post>());
+                    }
+                    
+                    // Get all posts in batches using whereIn (Firestore limit is 10 for 'in' queries)
+                    // PostId is a field, not document ID
+                    List<Task<QuerySnapshot>> batchTasks = new ArrayList<>();
+                    for (int i = 0; i < postIds.size(); i += 10) {
+                        int end = Math.min(i + 10, postIds.size());
+                        List<String> batch = postIds.subList(i, end);
+                        batchTasks.add(firestore.collection(COLLECTION_POSTS)
+                                .whereIn("postId", batch)
+                                .get());
+                    }
+                    
+                    // Create a map to preserve order from savedPosts query
+                    Map<String, Integer> orderMap = new HashMap<>();
+                    for (int i = 0; i < postIds.size(); i++) {
+                        orderMap.put(postIds.get(i), i);
+                    }
+                    
+                    return Tasks.whenAllSuccess(batchTasks).continueWith(combinedTask -> {
+                        if (!combinedTask.isSuccessful()) {
+                            Log.e(TAG, "Error getting saved posts details", combinedTask.getException());
+                            return new ArrayList<Post>();
+                        }
+                        
+                        List<Post> posts = new ArrayList<>();
+                        List<?> results = combinedTask.getResult();
+                        if (results != null) {
+                            for (Object result : results) {
+                                if (result instanceof QuerySnapshot) {
+                                    QuerySnapshot querySnapshot = (QuerySnapshot) result;
+                                    for (QueryDocumentSnapshot document : querySnapshot) {
+                                        Post post = Post.fromDocument(document);
+                                        posts.add(post);
+                                    }
+                                }
+                            }
+                            
+                            // Sort by original order from savedPosts query
+                            posts.sort((p1, p2) -> {
+                                Integer order1 = orderMap.get(p1.getPostId());
+                                Integer order2 = orderMap.get(p2.getPostId());
+                                if (order1 == null || order2 == null) {
+                                    return 0;
+                                }
+                                return order1.compareTo(order2);
+                            });
+                        }
+                        
+                        return posts;
+                    });
+                });
     }
 }

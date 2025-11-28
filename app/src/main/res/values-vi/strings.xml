@@ -50,6 +50,11 @@
     <string name="follower">Follower</string>
     <string name="likes_stat">Thích</string>
     <string name="no_posts_yet">Chưa có bài viết</string>
+    <string name="tab_all_posts">Tất cả</string>
+    <string name="tab_photos">Ảnh</string>
+    <string name="tab_saved">Đã lưu</string>
+    <string name="no_photos_yet">Chưa có ảnh</string>
+    <string name="no_saved_posts_yet">Chưa có bài viết đã lưu</string>
     <string name="no_users_found">Không tìm thấy người dùng</string>
     <string name="avatar_description">Ảnh đại diện người dùng</string>
     

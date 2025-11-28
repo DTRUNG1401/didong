@@ -274,33 +274,32 @@
                 android:background="@color/divider"
                 app:layout_constraintTop_toBottomOf="@id/profileHeader" />
 
-            <!-- Posts Grid (RecyclerView) -->
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rvPosts"
+            <!-- TabLayout -->
+            <com.google.android.material.tabs.TabLayout
+                android:id="@+id/tabLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:nestedScrollingEnabled="false"
+                android:layout_marginTop="0dp"
+                android:background="@color/white"
+                app:tabMode="fixed"
+                app:tabGravity="fill"
+                app:tabIndicatorColor="@color/primary"
+                app:tabSelectedTextColor="@color/primary"
+                app:tabTextColor="@color/text_secondary"
+                app:tabTextAppearance="@android:style/TextAppearance.Widget.TabWidget"
                 app:layout_constraintTop_toBottomOf="@id/divider"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintBottom_toBottomOf="parent"
-                tools:listitem="@layout/item_post_grid" />
+                app:layout_constraintEnd_toEndOf="parent" />
 
-            <!-- Empty State -->
-            <TextView
-                android:id="@+id/tvEmptyState"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/no_posts_yet"
-                android:textSize="16sp"
-                android:textColor="@color/text_secondary"
-                android:visibility="gone"
-                app:layout_constraintTop_toBottomOf="@id/divider"
+            <!-- ViewPager2 -->
+            <androidx.viewpager2.widget.ViewPager2
+                android:id="@+id/viewPager"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                app:layout_constraintTop_toBottomOf="@id/tabLayout"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintBottom_toBottomOf="parent"
-                android:layout_marginTop="32dp" />
+                app:layout_constraintBottom_toBottomOf="parent" />
 
             <!-- Loading Indicator -->
             <ProgressBar

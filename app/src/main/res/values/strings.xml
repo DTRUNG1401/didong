@@ -50,6 +50,11 @@
     <string name="follower">Follower</string>
     <string name="likes_stat">Likes</string>
     <string name="no_posts_yet">No posts yet</string>
+    <string name="tab_all_posts">All</string>
+    <string name="tab_photos">Photos</string>
+    <string name="tab_saved">Saved</string>
+    <string name="no_photos_yet">No photos yet</string>
+    <string name="no_saved_posts_yet">No saved posts yet</string>
     <string name="no_users_found">No users found</string>
     <string name="avatar_description">User avatar</string>
     

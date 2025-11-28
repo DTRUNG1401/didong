@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.viewpager2.widget.ViewPager2;
 import com.example.friendzy.R;
 import com.example.friendzy.auth.AuthRepository;
 import com.example.friendzy.models.Post;
@@ -24,11 +25,14 @@ import com.example.friendzy.models.User;
 import com.example.friendzy.repositories.FollowRepository;
 import com.example.friendzy.repositories.PostRepository;
 import com.example.friendzy.repositories.UserRepository;
+import com.example.friendzy.ui.profile.ProfilePostsAdapter;
 import com.example.friendzy.utils.LocaleHelper;
 import com.google.android.gms.tasks.Task;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.imageview.ShapeableImageView;
+import com.google.android.material.tabs.TabLayout;
+import com.google.android.material.tabs.TabLayoutMediator;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.ListenerRegistration;
@@ -54,8 +58,8 @@ public class ProfileActivity extends AppCompatActivity {
     private ImageButton btnEditAvatar;
     private ImageButton btnEditUsername;
     private MaterialButton btnEditProfile;
-    private RecyclerView rvPosts;
-    private TextView tvEmptyState;
+    private TabLayout tabLayout;
+    private ViewPager2 viewPager;
     private ProgressBar progressBar;
     
     private UserRepository userRepository;
@@ -189,16 +193,9 @@ public class ProfileActivity extends AppCompatActivity {
         btnEditAvatar = findViewById(R.id.btnEditAvatar);
         btnEditUsername = findViewById(R.id.btnEditUsername);
         btnEditProfile = findViewById(R.id.btnEditProfile);
-        rvPosts = findViewById(R.id.rvPosts);
-        tvEmptyState = findViewById(R.id.tvEmptyState);
+        tabLayout = findViewById(R.id.tabLayout);
+        viewPager = findViewById(R.id.viewPager);
         progressBar = findViewById(R.id.progressBar);
-        
-        // Setup RecyclerView
-        rvPosts.setLayoutManager(new GridLayoutManager(this, 3));
-        rvPosts.setHasFixedSize(true);
-        // TODO: Set adapter when PostAdapter is implemented
-        // For now, hide RecyclerView until posts are implemented
-        rvPosts.setVisibility(View.GONE);
         
         // Setup button click listeners
         btnEditProfile.setOnClickListener(v -> {
@@ -422,6 +419,50 @@ public class ProfileActivity extends AppCompatActivity {
         
         // Update toolbar menu (show Settings button if own profile)
         updateToolbarMenu();
+        
+        // Setup tabs after profile is loaded
+        setupTabs();
+    }
+    
+    /**
+     * Setup TabLayout và ViewPager2 với các tabs
+     */
+    private void setupTabs() {
+        if (viewingUserId == null || tabLayout == null || viewPager == null) {
+            return;
+        }
+        
+        // Create adapter
+        ProfilePostsAdapter adapter = new ProfilePostsAdapter(this, viewingUserId, isOwnProfile);
+        viewPager.setAdapter(adapter);
+        
+        // Connect TabLayout with ViewPager2
+        new TabLayoutMediator(tabLayout, viewPager, (tab, position) -> {
+            if (isOwnProfile) {
+                // Own profile: 3 tabs
+                switch (position) {
+                    case 0:
+                        tab.setText(R.string.tab_all_posts);
+                        break;
+                    case 1:
+                        tab.setText(R.string.tab_photos);
+                        break;
+                    case 2:
+                        tab.setText(R.string.tab_saved);
+                        break;
+                }
+            } else {
+                // Other profile: 2 tabs
+                switch (position) {
+                    case 0:
+                        tab.setText(R.string.tab_all_posts);
+                        break;
+                    case 1:
+                        tab.setText(R.string.tab_photos);
+                        break;
+                }
+            }
+        }).attach();
     }
     
     private void loadUserCounts() {
@@ -650,12 +691,24 @@ public class ProfileActivity extends AppCompatActivity {
             tvDisplayName.setVisibility(View.GONE);
             tvBio.setVisibility(View.GONE);
             btnEditProfile.setVisibility(View.GONE);
+            if (tabLayout != null) {
+                tabLayout.setVisibility(View.GONE);
+            }
+            if (viewPager != null) {
+                viewPager.setVisibility(View.GONE);
+            }
         } else {
             ivAvatar.setVisibility(View.VISIBLE);
             tvUsername.setVisibility(View.VISIBLE);
             tvDisplayName.setVisibility(View.VISIBLE);
             tvBio.setVisibility(View.VISIBLE);
             btnEditProfile.setVisibility(View.VISIBLE);
+            if (tabLayout != null) {
+                tabLayout.setVisibility(View.VISIBLE);
+            }
+            if (viewPager != null) {
+                viewPager.setVisibility(View.VISIBLE);
+            }
         }
     }
     
