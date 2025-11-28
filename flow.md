@@ -63,24 +63,24 @@
 
 ### Bước 2.2: Profile Management
 
-- [ ] Tạo màn hình Profile cá nhân
-- [ ] Hiển thị thông tin: avatar, username, bio
-- [ ] Upload và cập nhật avatar
-- [ ] Chỉnh sửa profile (username, bio, thông tin cơ bản)
-- [ ] Hiển thị danh sách bài viết của user
-- [ ] Hiển thị số lượng followers/following
-- [ ] Xem profile người khác
+- [x] Tạo màn hình Profile cá nhân
+- [x] Hiển thị thông tin: avatar, username, bio
+- [x] Upload và cập nhật avatar
+- [x] Chỉnh sửa profile (username, bio, thông tin cơ bản)
+- [x] Hiển thị danh sách bài viết của user
+- [x] Hiển thị số lượng followers/following
+- [x] Xem profile người khác
 
 ### Bước 2.3: Follow/Unfollow System
 
-- [ ] Implement logic follow/unfollow
-- [ ] Tạo màn hình danh sách followers
-- [ ] Tạo màn hình danh sách following
-- [ ] Cập nhật số lượng follow realtime
-- [ ] Gợi ý bạn bè (Friend Suggestions):
-  - Dựa trên danh bạ
-  - Dựa trên bạn bè chung
-  - Dựa trên tương tác
+- [x] Implement logic follow/unfollow
+- [x] Tạo màn hình danh sách followers
+- [x] Tạo màn hình danh sách following
+- [x] Cập nhật số lượng follow realtime
+- [x] Gợi ý bạn bè (Friend Suggestions):
+  - Dựa trên bạn bè chung (đã implement)
+  - Dựa trên tương tác (cơ bản)
+  - Dựa trên danh bạ (để sau - cần permission)
 
 ---
 

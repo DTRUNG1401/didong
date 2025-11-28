@@ -47,6 +47,7 @@
     <string name="followers">Followers</string>
     <string name="following">Following</string>
     <string name="no_posts_yet">No posts yet</string>
+    <string name="no_users_found">No users found</string>
     <string name="avatar_description">User avatar</string>
     
     <!-- Edit Profile Screen -->

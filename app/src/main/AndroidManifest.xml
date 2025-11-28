@@ -44,6 +44,14 @@
             android:exported="false"
             android:theme="@style/Theme.Friendzy" />
         <activity
+            android:name=".ui.profile.FollowersListActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Friendzy" />
+        <activity
+            android:name=".ui.profile.FollowingListActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Friendzy" />
+        <activity
             android:name=".ui.SampleDataActivity"
             android:exported="false"
             android:theme="@style/Theme.Friendzy" />

@@ -18,12 +18,15 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.friendzy.R;
 import com.example.friendzy.auth.AuthRepository;
 import com.example.friendzy.models.User;
+import com.example.friendzy.repositories.FollowRepository;
 import com.example.friendzy.repositories.UserRepository;
+import com.google.android.gms.tasks.Task;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.imageview.ShapeableImageView;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.ListenerRegistration;
 import com.squareup.picasso.Picasso;
 
 public class ProfileActivity extends AppCompatActivity {
@@ -47,6 +50,7 @@ public class ProfileActivity extends AppCompatActivity {
     private ProgressBar progressBar;
     
     private UserRepository userRepository;
+    private FollowRepository followRepository;
     private AuthRepository authRepository;
     private FirebaseAuth firebaseAuth;
     private FirebaseAuth.AuthStateListener authStateListener;
@@ -54,7 +58,10 @@ public class ProfileActivity extends AppCompatActivity {
     private String viewingUserId; // User ID của profile đang xem
     private boolean isOwnProfile;
     private boolean hasInitialized = false;
+    private boolean isFollowing = false;
     private Handler handler;
+    private ListenerRegistration followersListener;
+    private ListenerRegistration followingListener;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -62,6 +69,7 @@ public class ProfileActivity extends AppCompatActivity {
         setContentView(R.layout.activity_profile);
         
         userRepository = new UserRepository();
+        followRepository = new FollowRepository();
         authRepository = new AuthRepository();
         firebaseAuth = FirebaseAuth.getInstance();
         handler = new Handler(Looper.getMainLooper());
@@ -179,10 +187,29 @@ public class ProfileActivity extends AppCompatActivity {
             if (isOwnProfile) {
                 openEditProfile();
             } else {
-                // TODO: Implement follow/unfollow
-                Toast.makeText(this, "Follow feature coming soon", Toast.LENGTH_SHORT).show();
+                handleFollowUnfollow();
             }
         });
+        
+        // Setup click listeners for followers/following counts
+        // Make the parent LinearLayout clickable instead of just TextView
+        View followersLayout = (View) tvFollowersCount.getParent();
+        if (followersLayout != null) {
+            followersLayout.setOnClickListener(v -> {
+                if (viewingUserId != null) {
+                    openFollowersList();
+                }
+            });
+        }
+        
+        View followingLayout = (View) tvFollowingCount.getParent();
+        if (followingLayout != null) {
+            followingLayout.setOnClickListener(v -> {
+                if (viewingUserId != null) {
+                    openFollowingList();
+                }
+            });
+        }
     }
     
     private void setupToolbar() {
@@ -323,8 +350,8 @@ public class ProfileActivity extends AppCompatActivity {
         if (isOwnProfile) {
             btnEditProfile.setText(getString(R.string.edit_profile));
         } else {
-            // TODO: Check if following and set button text accordingly
-            btnEditProfile.setText(getString(R.string.follow));
+            // Check if following and set button text accordingly
+            checkFollowStatus();
         }
         
         // Update toolbar title
@@ -347,6 +374,135 @@ public class ProfileActivity extends AppCompatActivity {
         
         // Also update counts in background
         userRepository.updateUserCounts(viewingUserId);
+        
+        // Setup real-time listeners for follow counts
+        setupRealtimeFollowCounts();
+    }
+    
+    /**
+     * Setup real-time listeners để cập nhật follow counts tự động
+     */
+    private void setupRealtimeFollowCounts() {
+        if (viewingUserId == null) return;
+        
+        // Remove existing listeners
+        if (followersListener != null) {
+            followersListener.remove();
+        }
+        if (followingListener != null) {
+            followingListener.remove();
+        }
+        
+        // Listen for followers count changes
+        followersListener = followRepository.addFollowersCountListener(viewingUserId, (snapshot, e) -> {
+            if (e != null) {
+                Log.w(TAG, "Error listening to followers count", e);
+                return;
+            }
+            
+            if (snapshot != null) {
+                int count = snapshot.size();
+                tvFollowersCount.setText(String.valueOf(count));
+            }
+        });
+        
+        // Listen for following count changes
+        followingListener = followRepository.addFollowingCountListener(viewingUserId, (snapshot, e) -> {
+            if (e != null) {
+                Log.w(TAG, "Error listening to following count", e);
+                return;
+            }
+            
+            if (snapshot != null) {
+                int count = snapshot.size();
+                tvFollowingCount.setText(String.valueOf(count));
+            }
+        });
+    }
+    
+    /**
+     * Kiểm tra xem current user có đang follow viewing user không
+     */
+    private void checkFollowStatus() {
+        if (viewingUserId == null || currentUserId == null || isOwnProfile) {
+            return;
+        }
+        
+        followRepository.isFollowing(viewingUserId)
+                .addOnCompleteListener(task -> {
+                    if (task.isSuccessful()) {
+                        isFollowing = task.getResult();
+                        updateFollowButton();
+                    } else {
+                        Log.e(TAG, "Error checking follow status", task.getException());
+                        // Default to not following
+                        isFollowing = false;
+                        updateFollowButton();
+                    }
+                });
+    }
+    
+    /**
+     * Cập nhật text của follow button
+     */
+    private void updateFollowButton() {
+        if (isOwnProfile) {
+            btnEditProfile.setText(getString(R.string.edit_profile));
+        } else {
+            btnEditProfile.setText(isFollowing 
+                    ? getString(R.string.unfollow) 
+                    : getString(R.string.follow));
+        }
+    }
+    
+    /**
+     * Xử lý follow/unfollow action
+     */
+    private void handleFollowUnfollow() {
+        if (viewingUserId == null || currentUserId == null || isOwnProfile) {
+            return;
+        }
+        
+        btnEditProfile.setEnabled(false);
+        
+        Task<Void> task = isFollowing 
+                ? followRepository.unfollowUser(viewingUserId)
+                : followRepository.followUser(viewingUserId);
+        
+        task.addOnCompleteListener(followTask -> {
+            btnEditProfile.setEnabled(true);
+            
+            if (followTask.isSuccessful()) {
+                isFollowing = !isFollowing;
+                updateFollowButton();
+                
+                String message = isFollowing 
+                        ? "Đã follow " + viewingUserId 
+                        : "Đã unfollow " + viewingUserId;
+                Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+            } else {
+                Log.e(TAG, "Error " + (isFollowing ? "unfollowing" : "following") + " user", followTask.getException());
+                Toast.makeText(this, "Có lỗi xảy ra. Vui lòng thử lại.", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+    
+    /**
+     * Mở màn hình danh sách followers
+     */
+    private void openFollowersList() {
+        Intent intent = new Intent(this, FollowersListActivity.class);
+        intent.putExtra(FollowersListActivity.EXTRA_USER_ID, viewingUserId);
+        startActivity(intent);
+    }
+    
+    /**
+     * Mở màn hình danh sách following
+     */
+    private void openFollowingList() {
+        Intent intent = new Intent(this, FollowingListActivity.class);
+        intent.putExtra(FollowingListActivity.EXTRA_USER_ID, viewingUserId);
+        startActivity(intent);
     }
     
     private void openEditProfile() {
@@ -369,6 +525,13 @@ public class ProfileActivity extends AppCompatActivity {
         // Remove auth state listener để tránh memory leak
         if (authStateListener != null && firebaseAuth != null) {
             firebaseAuth.removeAuthStateListener(authStateListener);
+        }
+        // Remove follow count listeners
+        if (followersListener != null) {
+            followersListener.remove();
+        }
+        if (followingListener != null) {
+            followingListener.remove();
         }
         // Remove all pending callbacks
         if (handler != null) {
