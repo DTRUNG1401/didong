@@ -1,7 +1,9 @@
 package com.example.friendzy;
 
 import android.app.Application;
+import android.content.Context;
 import android.util.Log;
+import com.example.friendzy.utils.LocaleHelper;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -10,6 +12,11 @@ import com.google.firebase.firestore.FirebaseFirestoreSettings;
 public class FriendzyApplication extends Application {
     
     private static final String TAG = "FriendzyApplication";
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(LocaleHelper.onAttach(base));
+    }
 
     @Override
     public void onCreate() {

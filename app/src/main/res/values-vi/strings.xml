@@ -1,0 +1,140 @@
+<resources>
+    <string name="app_name">Friendzy</string>
+    
+    <!-- Login Screen -->
+    <string name="login_title">Chào mừng đến với Friendzy</string>
+    <string name="login_subtitle">Kết nối với bạn bè và chia sẻ khoảnh khắc</string>
+    <string name="email_hint">Email</string>
+    <string name="password_hint">Mật khẩu</string>
+    <string name="login_button">Đăng nhập</string>
+    <string name="register_link">Chưa có tài khoản? Đăng ký</string>
+    <string name="google_sign_in">Tiếp tục với Google</string>
+    <string name="or_divider">HOẶC</string>
+    
+    <!-- Register Screen -->
+    <string name="register_title">Tạo tài khoản</string>
+    <string name="register_subtitle">Tham gia Friendzy và bắt đầu chia sẻ</string>
+    <string name="username_hint">Tên người dùng</string>
+    <string name="full_name_hint">Họ và tên</string>
+    <string name="confirm_password_hint">Xác nhận mật khẩu</string>
+    <string name="register_button">Đăng ký</string>
+    <string name="login_link">Đã có tài khoản? Đăng nhập</string>
+    
+    <!-- Validation Messages -->
+    <string name="error_email_required">Email là bắt buộc</string>
+    <string name="error_email_invalid">Vui lòng nhập email hợp lệ</string>
+    <string name="error_password_required">Mật khẩu là bắt buộc</string>
+    <string name="error_password_short">Mật khẩu phải có ít nhất 6 ký tự</string>
+    <string name="error_password_mismatch">Mật khẩu không khớp</string>
+    <string name="error_username_required">Tên người dùng là bắt buộc</string>
+    <string name="error_full_name_required">Họ và tên là bắt buộc</string>
+    
+    <!-- Error Messages -->
+    <string name="error_login_failed">Đăng nhập thất bại. Vui lòng kiểm tra thông tin đăng nhập.</string>
+    <string name="error_register_failed">Đăng ký thất bại. Vui lòng thử lại.</string>
+    <string name="error_network">Lỗi mạng. Vui lòng kiểm tra kết nối.</string>
+    <string name="error_unknown">Đã xảy ra lỗi không xác định</string>
+    
+    <!-- Loading -->
+    <string name="loading">Đang tải…</string>
+    
+    <!-- Profile Screen -->
+    <string name="profile_title">Hồ sơ</string>
+    <string name="edit_profile">Chỉnh sửa hồ sơ</string>
+    <string name="follow">Theo dõi</string>
+    <string name="unfollow">Bỏ theo dõi</string>
+    <string name="posts">Bài viết</string>
+    <string name="followers">Người theo dõi</string>
+    <string name="following">Đang theo dõi</string>
+    <string name="no_posts_yet">Chưa có bài viết</string>
+    <string name="no_users_found">Không tìm thấy người dùng</string>
+    <string name="avatar_description">Ảnh đại diện người dùng</string>
+    
+    <!-- Edit Profile Screen -->
+    <string name="change_avatar">Đổi ảnh đại diện</string>
+    <string name="display_name_hint">Tên hiển thị</string>
+    <string name="bio_hint">Tiểu sử</string>
+    <string name="save">Lưu</string>
+    
+    <!-- Bottom Navigation -->
+    <string name="nav_home">Trang chủ</string>
+    <string name="nav_search">Tìm kiếm</string>
+    <string name="nav_create">Tạo</string>
+    <string name="nav_notifications">Thông báo</string>
+    <string name="nav_profile">Hồ sơ</string>
+    
+    <!-- Post Item -->
+    <string name="likes">lượt thích</string>
+    <string name="like">lượt thích</string>
+    <string name="view_all_comments">Xem tất cả %d bình luận</string>
+    <string name="view_one_comment">Xem 1 bình luận</string>
+    <string name="hours_ago">giờ trước</string>
+    <string name="hour_ago">giờ trước</string>
+    <string name="minutes_ago">phút trước</string>
+    <string name="minute_ago">phút trước</string>
+    <string name="days_ago">ngày trước</string>
+    <string name="day_ago">ngày trước</string>
+    <string name="just_now">Vừa xong</string>
+    
+    <!-- Create Post Screen -->
+    <string name="add_photo_or_video">Thêm ảnh hoặc video</string>
+    <string name="tap_to_select_media">Nhấn để chọn từ thư viện hoặc camera</string>
+    <string name="caption">Chú thích</string>
+    <string name="write_a_caption">Viết chú thích…</string>
+    <string name="hashtag_mention_hint">Sử dụng # cho hashtag và @ cho mention</string>
+    <string name="share_post">Chia sẻ</string>
+    <string name="uploading">Đang tải lên…</string>
+    <string name="image_preview">Xem trước ảnh</string>
+    <string name="video_preview">Xem trước video</string>
+    <string name="add_media">Thêm phương tiện</string>
+    <string name="error_no_media">Vui lòng chọn ảnh hoặc video</string>
+    <string name="error_no_content">Vui lòng nhập văn bản hoặc thêm phương tiện</string>
+    <string name="error_upload_failed">Tải lên thất bại. Vui lòng thử lại.</string>
+    <string name="post_uploaded">Đăng bài thành công!</string>
+    <string name="saving_draft">Đang lưu bản nháp…</string>
+    <string name="draft_saved">Đã lưu bản nháp</string>
+    <string name="select_image">Chọn ảnh</string>
+    <string name="select_video">Chọn video</string>
+    <string name="take_photo">Chụp ảnh</string>
+    <string name="record_video">Quay video</string>
+    <string name="cancel">Hủy</string>
+    <string name="compressing_media">Đang nén phương tiện…</string>
+    <string name="processing">Đang xử lý…</string>
+    
+    <!-- Settings -->
+    <string name="settings">Cài đặt</string>
+    <string name="settings_account">TÀI KHOẢN</string>
+    <string name="settings_edit_profile">Chỉnh sửa hồ sơ</string>
+    <string name="settings_edit_profile_desc">Thay đổi thông tin hồ sơ của bạn</string>
+    <string name="settings_change_password">Đổi mật khẩu</string>
+    <string name="settings_change_password_desc">Cập nhật mật khẩu tài khoản</string>
+    <string name="settings_language">Ngôn ngữ</string>
+    <string name="settings_language_desc">Thay đổi ngôn ngữ hiển thị</string>
+    <string name="settings_privacy">QUYỀN RIÊNG TƯ</string>
+    <string name="settings_privacy_settings">Cài đặt quyền riêng tư</string>
+    <string name="settings_privacy_settings_desc">Kiểm soát ai có thể xem nội dung của bạn</string>
+    <string name="settings_blocked_users">Người dùng bị chặn</string>
+    <string name="settings_blocked_users_desc">Quản lý tài khoản bị chặn</string>
+    <string name="settings_notifications">THÔNG BÁO</string>
+    <string name="settings_push_notifications">Thông báo đẩy</string>
+    <string name="settings_push_notifications_desc">Quản lý tùy chọn thông báo đẩy</string>
+    <string name="settings_email_notifications">Thông báo email</string>
+    <string name="settings_email_notifications_desc">Quản lý tùy chọn thông báo email</string>
+    <string name="settings_about">GIỚI THIỆU</string>
+    <string name="settings_help">Trợ giúp &amp; Hỗ trợ</string>
+    <string name="settings_help_desc">Nhận trợ giúp và liên hệ hỗ trợ</string>
+    <string name="settings_about_app">Giới thiệu</string>
+    <string name="settings_about_app_desc">Phiên bản và thông tin ứng dụng</string>
+    <string name="settings_logout">Đăng xuất</string>
+    <string name="settings_logout_confirmation">Bạn có chắc chắn muốn đăng xuất?</string>
+    <string name="logout">Đăng xuất</string>
+    <string name="ok">OK</string>
+    
+    <!-- Language Selection -->
+    <string name="language_selection_title">Chọn ngôn ngữ</string>
+    <string name="language_english">English</string>
+    <string name="language_vietnamese">Tiếng Việt</string>
+    <string name="language_current">Hiện tại: %1$s</string>
+    <string name="language_changed">Ngôn ngữ đã được thay đổi. Vui lòng khởi động lại ứng dụng.</string>
+</resources>
+

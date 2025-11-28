@@ -7,6 +7,7 @@ public class SettingsItem {
     
     public static final String ACTION_EDIT_PROFILE = "edit_profile";
     public static final String ACTION_CHANGE_PASSWORD = "change_password";
+    public static final String ACTION_LANGUAGE = "language";
     public static final String ACTION_PRIVACY = "privacy";
     public static final String ACTION_BLOCKED_USERS = "blocked_users";
     public static final String ACTION_PUSH_NOTIFICATIONS = "push_notifications";

@@ -108,6 +108,8 @@
     <string name="settings_edit_profile_desc">Change your profile information</string>
     <string name="settings_change_password">Change Password</string>
     <string name="settings_change_password_desc">Update your account password</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_desc">Change display language</string>
     <string name="settings_privacy">PRIVACY</string>
     <string name="settings_privacy_settings">Privacy Settings</string>
     <string name="settings_privacy_settings_desc">Control who can see your content</string>
@@ -127,4 +129,11 @@
     <string name="settings_logout_confirmation">Are you sure you want to log out?</string>
     <string name="logout">Log Out</string>
     <string name="ok">OK</string>
+    
+    <!-- Language Selection -->
+    <string name="language_selection_title">Select Language</string>
+    <string name="language_english">English</string>
+    <string name="language_vietnamese">Tiếng Việt</string>
+    <string name="language_current">Current: %1$s</string>
+    <string name="language_changed">Language changed. Please restart the app.</string>
 </resources>

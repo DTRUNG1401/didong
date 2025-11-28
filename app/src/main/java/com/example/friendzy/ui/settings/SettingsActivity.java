@@ -14,6 +14,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.friendzy.R;
 import com.example.friendzy.auth.AuthRepository;
 import com.example.friendzy.ui.auth.LoginActivity;
+import com.example.friendzy.ui.settings.LanguageSelectionActivity;
+import com.example.friendzy.utils.LocaleHelper;
 import com.google.android.material.appbar.MaterialToolbar;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +27,11 @@ public class SettingsActivity extends AppCompatActivity {
     private RecyclerView rvSettings;
     private SettingsAdapter settingsAdapter;
     private AuthRepository authRepository;
+    
+    @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(LocaleHelper.onAttach(newBase));
+    }
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -66,6 +73,7 @@ public class SettingsActivity extends AppCompatActivity {
         items.add(new SettingsItem(SettingsItem.TYPE_HEADER, getString(R.string.settings_account), null, null));
         items.add(new SettingsItem(SettingsItem.TYPE_ITEM, getString(R.string.settings_edit_profile), getString(R.string.settings_edit_profile_desc), SettingsItem.ACTION_EDIT_PROFILE));
         items.add(new SettingsItem(SettingsItem.TYPE_ITEM, getString(R.string.settings_change_password), getString(R.string.settings_change_password_desc), SettingsItem.ACTION_CHANGE_PASSWORD));
+        items.add(new SettingsItem(SettingsItem.TYPE_ITEM, getString(R.string.settings_language), getString(R.string.settings_language_desc), SettingsItem.ACTION_LANGUAGE));
         
         // Privacy Section
         items.add(new SettingsItem(SettingsItem.TYPE_HEADER, getString(R.string.settings_privacy), null, null));
@@ -98,6 +106,10 @@ public class SettingsActivity extends AppCompatActivity {
                 
             case SettingsItem.ACTION_CHANGE_PASSWORD:
                 showChangePasswordDialog();
+                break;
+                
+            case SettingsItem.ACTION_LANGUAGE:
+                openLanguageSelection();
                 break;
                 
             case SettingsItem.ACTION_PRIVACY:
@@ -138,6 +150,11 @@ public class SettingsActivity extends AppCompatActivity {
     private void showChangePasswordDialog() {
         // TODO: Implement change password dialog
         Toast.makeText(this, "Change password feature coming soon", Toast.LENGTH_SHORT).show();
+    }
+    
+    private void openLanguageSelection() {
+        Intent intent = new Intent(this, LanguageSelectionActivity.class);
+        startActivity(intent);
     }
     
     private void showAboutDialog() {
