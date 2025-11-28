@@ -76,7 +76,8 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
     
     class PostViewHolder extends RecyclerView.ViewHolder {
         private ImageView ivAvatar, ivPostImage;
-        private TextView tvUsername, tvLikesCount, tvCaption, tvCaptionUsername, tvViewComments, tvTimeAgo;
+        private TextView tvUsername, tvLikesCount, tvCaption, tvCaptionNoImage, tvViewComments, tvTimeAgo;
+        private View captionLayoutNoImage, captionLayoutWithImage;
         private ImageButton btnLike, btnComment, btnShare, btnSave, btnMore;
         
         public PostViewHolder(@NonNull View itemView) {
@@ -86,7 +87,9 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             tvUsername = itemView.findViewById(R.id.tvUsername);
             tvLikesCount = itemView.findViewById(R.id.tvLikesCount);
             tvCaption = itemView.findViewById(R.id.tvCaption);
-            tvCaptionUsername = itemView.findViewById(R.id.tvCaptionUsername);
+            tvCaptionNoImage = itemView.findViewById(R.id.tvCaptionNoImage);
+            captionLayoutNoImage = itemView.findViewById(R.id.captionLayoutNoImage);
+            captionLayoutWithImage = itemView.findViewById(R.id.captionLayoutWithImage);
             tvViewComments = itemView.findViewById(R.id.tvViewComments);
             tvTimeAgo = itemView.findViewById(R.id.tvTimeAgo);
             btnLike = itemView.findViewById(R.id.btnLike);
@@ -112,7 +115,8 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             }
             
             // Load post image with square aspect ratio (Instagram-style)
-            if (post.hasImages() && post.getImageUrls().size() > 0) {
+            boolean hasImage = post.hasImages() && post.getImageUrls().size() > 0;
+            if (hasImage) {
                 ivPostImage.setVisibility(View.VISIBLE);
                 
                 // Set square aspect ratio (1:1) for Instagram-style posts
@@ -143,15 +147,23 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 tvLikesCount.setText(formatLikes(likes));
             }
             
-            // Set caption with username
+            // Set caption - show in different position based on whether there's an image
             if (post.getCaption() != null && !post.getCaption().isEmpty()) {
-                tvCaptionUsername.setText(post.getUsername());
-                tvCaption.setText(post.getCaption());
-                tvCaptionUsername.setVisibility(View.VISIBLE);
-                tvCaption.setVisibility(View.VISIBLE);
+                if (hasImage) {
+                    // Has image: show caption below actions
+                    captionLayoutNoImage.setVisibility(View.GONE);
+                    captionLayoutWithImage.setVisibility(View.VISIBLE);
+                    tvCaption.setText(post.getCaption());
+                } else {
+                    // No image: show caption above actions
+                    captionLayoutNoImage.setVisibility(View.VISIBLE);
+                    captionLayoutWithImage.setVisibility(View.GONE);
+                    tvCaptionNoImage.setText(post.getCaption());
+                }
             } else {
-                tvCaptionUsername.setVisibility(View.GONE);
-                tvCaption.setVisibility(View.GONE);
+                // No caption
+                captionLayoutNoImage.setVisibility(View.GONE);
+                captionLayoutWithImage.setVisibility(View.GONE);
             }
             
             // Set comments count
