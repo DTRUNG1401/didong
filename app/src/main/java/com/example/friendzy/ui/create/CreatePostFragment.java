@@ -586,7 +586,7 @@ public class CreatePostFragment extends Fragment {
                         
                         // Navigate to home
                         if (getActivity() != null && getActivity() instanceof com.example.friendzy.MainActivity) {
-                            ((com.example.friendzy.MainActivity) getActivity()).loadFragment(new com.example.friendzy.ui.home.HomeFragment());
+                            ((com.example.friendzy.MainActivity) getActivity()).navigateToHome();
                         }
                     }
                 })
@@ -622,7 +622,7 @@ public class CreatePostFragment extends Fragment {
                                 
                                 // Navigate to home
                                 if (getActivity() != null && getActivity() instanceof com.example.friendzy.MainActivity) {
-                                    ((com.example.friendzy.MainActivity) getActivity()).loadFragment(new com.example.friendzy.ui.home.HomeFragment());
+                                    ((com.example.friendzy.MainActivity) getActivity()).navigateToHome();
                                 }
                             })
                             .addOnFailureListener(e -> {
@@ -663,7 +663,7 @@ public class CreatePostFragment extends Fragment {
                                 
                                 // Navigate to home
                                 if (getActivity() != null && getActivity() instanceof com.example.friendzy.MainActivity) {
-                                    ((com.example.friendzy.MainActivity) getActivity()).loadFragment(new com.example.friendzy.ui.home.HomeFragment());
+                                    ((com.example.friendzy.MainActivity) getActivity()).navigateToHome();
                                 }
                             })
                             .addOnFailureListener(e -> {

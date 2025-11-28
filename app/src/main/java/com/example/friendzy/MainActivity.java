@@ -189,6 +189,16 @@ public class MainActivity extends AppCompatActivity {
         }
     }
     
+    /**
+     * Navigate to Home fragment and update bottom navigation selection
+     */
+    public void navigateToHome() {
+        loadFragment(new HomeFragment());
+        if (bottomNavigation != null) {
+            bottomNavigation.setSelectedItemId(R.id.nav_home);
+        }
+    }
+    
     @Override
     public void onBackPressed() {
         // If on Home fragment, exit app
