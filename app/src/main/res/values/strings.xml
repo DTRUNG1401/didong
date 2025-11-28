@@ -88,6 +88,7 @@
     <string name="video_preview">Video preview</string>
     <string name="add_media">Add media</string>
     <string name="error_no_media">Please select a photo or video</string>
+    <string name="error_no_content">Please enter text or add media</string>
     <string name="error_upload_failed">Failed to upload post. Please try again.</string>
     <string name="post_uploaded">Post uploaded successfully!</string>
     <string name="saving_draft">Saving draft...</string>

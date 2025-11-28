@@ -185,7 +185,8 @@
                             android:layout_height="wrap_content"
                             android:minLines="4"
                             android:maxLines="10"
-                            android:inputType="textMultiLine|textCapSentences"
+                            android:inputType="textMultiLine"
+                            android:imeOptions="actionDone"
                             android:gravity="top|start"
                             android:textColor="@color/text_primary" />
 

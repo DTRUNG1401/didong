@@ -175,7 +175,7 @@ public class CreatePostFragment extends Fragment {
         // Post button
         postButton.setOnClickListener(v -> createPost());
         
-        // Caption text watcher - enable post button when media is selected
+        // Caption text watcher - enable post button when text or media is available
         captionEditText.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -528,22 +528,26 @@ public class CreatePostFragment extends Fragment {
     }
     
     private void updatePostButtonState() {
+        String caption = captionEditText.getText().toString().trim();
+        boolean hasText = !caption.isEmpty();
         boolean hasMedia = selectedMediaUri != null;
-        postButton.setEnabled(hasMedia);
+        // Enable button if user has text OR media (or both)
+        postButton.setEnabled(hasText || hasMedia);
     }
     
     private void createPost() {
-        if (selectedMediaUri == null) {
-            Toast.makeText(requireContext(), getString(R.string.error_no_media), Toast.LENGTH_SHORT).show();
-            return;
-        }
-        
         if (authRepository.getCurrentUser() == null || currentUser == null) {
             Toast.makeText(requireContext(), "User not logged in", Toast.LENGTH_SHORT).show();
             return;
         }
         
         String caption = captionEditText.getText().toString().trim();
+        
+        // Check if user has at least text or media
+        if (caption.isEmpty() && selectedMediaUri == null) {
+            Toast.makeText(requireContext(), getString(R.string.error_no_content), Toast.LENGTH_SHORT).show();
+            return;
+        }
         
         // Extract hashtags and mentions
         List<String> hashtags = extractHashtags(caption);
@@ -564,11 +568,26 @@ public class CreatePostFragment extends Fragment {
         
         postRepository.createPost(post)
                 .addOnSuccessListener(postId -> {
-                    // Upload media
-                    if (isVideo) {
-                        uploadVideo(postId);
+                    // Upload media if available
+                    if (selectedMediaUri != null) {
+                        if (isVideo) {
+                            uploadVideo(postId);
+                        } else {
+                            uploadImages(postId);
+                        }
                     } else {
-                        uploadImages(postId);
+                        // No media, just finish
+                        clearDraft();
+                        showProgress(false);
+                        Toast.makeText(requireContext(), getString(R.string.post_uploaded), Toast.LENGTH_SHORT).show();
+                        
+                        // Reset form
+                        resetForm();
+                        
+                        // Navigate to home
+                        if (getActivity() != null && getActivity() instanceof com.example.friendzy.MainActivity) {
+                            ((com.example.friendzy.MainActivity) getActivity()).loadFragment(new com.example.friendzy.ui.home.HomeFragment());
+                        }
                     }
                 })
                 .addOnFailureListener(e -> {
