@@ -149,7 +149,7 @@ public class SettingsActivity extends AppCompatActivity {
     
     private void showChangePasswordDialog() {
         // TODO: Implement change password dialog
-        Toast.makeText(this, "Change password feature coming soon", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.change_password_coming_soon), Toast.LENGTH_SHORT).show();
     }
     
     private void openLanguageSelection() {
@@ -160,7 +160,7 @@ public class SettingsActivity extends AppCompatActivity {
     private void showAboutDialog() {
         new AlertDialog.Builder(this)
                 .setTitle(R.string.settings_about_app)
-                .setMessage(getString(R.string.app_name) + "\n\nVersion 1.0.0\n\nA social media app for connecting with friends.")
+                .setMessage(getString(R.string.about_app_message))
                 .setPositiveButton(R.string.ok, null)
                 .show();
     }

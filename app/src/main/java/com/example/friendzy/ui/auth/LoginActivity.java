@@ -1,5 +1,6 @@
 package com.example.friendzy.ui.auth;
 
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
@@ -13,6 +14,7 @@ import com.example.friendzy.R;
 import com.example.friendzy.auth.AuthRepository;
 import com.example.friendzy.models.User;
 import com.example.friendzy.repositories.UserRepository;
+import com.example.friendzy.utils.LocaleHelper;
 import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
 import com.google.android.gms.auth.api.signin.GoogleSignInClient;
@@ -35,6 +37,11 @@ public class LoginActivity extends AppCompatActivity {
     private Handler handler;
     private Runnable timeoutRunnable;
     private static final int RC_SIGN_IN = 9001;
+    
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.onAttach(newBase));
+    }
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -103,7 +110,7 @@ public class LoginActivity extends AppCompatActivity {
                     if (task.isSuccessful()) {
                         // Đăng nhập thành công → vào trang chủ ngay
                         showLoading(false);
-                        Toast.makeText(this, "Login successful!", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, getString(R.string.login_successful), Toast.LENGTH_SHORT).show();
                         navigateToMain();
                         
                         // Kiểm tra và tạo user document trong background (không block)
@@ -133,7 +140,7 @@ public class LoginActivity extends AppCompatActivity {
                     firebaseAuthWithGoogle(account.getIdToken());
                 }
             } catch (ApiException e) {
-                showError("Google sign in failed: " + e.getMessage());
+                showError(getString(R.string.error_google_sign_in_failed, e.getMessage()));
             }
         }
     }
@@ -145,14 +152,14 @@ public class LoginActivity extends AppCompatActivity {
                     if (task.isSuccessful()) {
                         // Đăng nhập thành công → vào trang chủ ngay
                         showLoading(false);
-                        Toast.makeText(this, "Login successful!", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, getString(R.string.login_successful), Toast.LENGTH_SHORT).show();
                         navigateToMain();
                         
                         // Kiểm tra và tạo user document trong background (không block)
                         checkAndCreateUserProfileInBackground();
                     } else {
                         showLoading(false);
-                        showError("Google authentication failed");
+                        showError(getString(R.string.error_google_auth_failed));
                     }
                 });
     }
@@ -176,7 +183,7 @@ public class LoginActivity extends AppCompatActivity {
             // Timeout - Firestore không phản hồi
             authRepository.signOut();
             runOnUiThread(() -> {
-                showError("Connection timeout. Please check your internet and try again.");
+                showError(getString(R.string.error_connection_timeout));
             });
         };
         handler.postDelayed(timeoutRunnable, 10000); // 10 seconds timeout
@@ -208,9 +215,9 @@ public class LoginActivity extends AppCompatActivity {
                     runOnUiThread(() -> {
                         String errorMsg = e.getMessage();
                         if (errorMsg != null && (errorMsg.contains("PERMISSION_DENIED") || errorMsg.contains("API has not been used"))) {
-                            showError("Firestore API is not enabled. Please enable it in Firebase Console.");
+                            showError(getString(R.string.error_firestore_not_enabled));
                         } else {
-                            showError("Failed to load profile. Please try again.");
+                            showError(getString(R.string.error_load_profile_failed_detail));
                         }
                     });
                 });
@@ -239,7 +246,7 @@ public class LoginActivity extends AppCompatActivity {
                         // Profile creation failed → sign out và quay lại login
                         authRepository.signOut();
                         runOnUiThread(() -> {
-                            showError("Failed to create profile. Please try again.");
+                            showError(getString(R.string.error_create_profile_failed));
                         });
                     }
                 })

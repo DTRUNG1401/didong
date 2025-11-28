@@ -11,6 +11,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.friendzy.R;
+import com.example.friendzy.auth.AuthRepository;
 import com.example.friendzy.utils.LocaleHelper;
 import com.google.android.material.appbar.MaterialToolbar;
 
@@ -21,6 +22,7 @@ public class LanguageSelectionActivity extends AppCompatActivity {
     private RadioButton rbEnglish;
     private RadioButton rbVietnamese;
     private TextView tvCurrentLanguage;
+    private AuthRepository authRepository;
     
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -31,6 +33,8 @@ public class LanguageSelectionActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_language_selection);
+        
+        authRepository = new AuthRepository();
         
         initViews();
         setupToolbar();
@@ -94,12 +98,27 @@ public class LanguageSelectionActivity extends AppCompatActivity {
         Context context = LocaleHelper.setLocale(this, language);
         
         // Show message
-        Toast.makeText(context, R.string.language_changed, Toast.LENGTH_LONG).show();
+        Toast.makeText(context, R.string.language_changed, Toast.LENGTH_SHORT).show();
         
-        // Restart activity to apply changes
-        Intent intent = getIntent();
-        finish();
+        // Restart entire app to apply language changes
+        restartApp();
+    }
+    
+    private void restartApp() {
+        // Determine which activity to launch based on login status
+        Intent intent;
+        if (authRepository.isUserLoggedIn()) {
+            // If logged in, go to MainActivity
+            intent = new Intent(this, com.example.friendzy.MainActivity.class);
+        } else {
+            // If not logged in, go to LoginActivity
+            intent = new Intent(this, com.example.friendzy.ui.auth.LoginActivity.class);
+        }
+        
+        // Clear all activities and start fresh
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
+        finish();
     }
     
     @Override

@@ -1,5 +1,6 @@
 package com.example.friendzy.ui.profile;
 
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
@@ -17,6 +18,7 @@ import com.example.friendzy.R;
 import com.example.friendzy.adapters.UserAdapter;
 import com.example.friendzy.models.User;
 import com.example.friendzy.repositories.FollowRepository;
+import com.example.friendzy.utils.LocaleHelper;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
@@ -47,13 +49,18 @@ public class FollowingListActivity extends AppCompatActivity implements UserAdap
     private boolean isLoading = false;
     
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.onAttach(newBase));
+    }
+    
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_users_list);
         
         userId = getIntent().getStringExtra(EXTRA_USER_ID);
         if (userId == null) {
-            Toast.makeText(this, "User ID not found", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.error_user_id_not_found), Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
@@ -126,7 +133,7 @@ public class FollowingListActivity extends AppCompatActivity implements UserAdap
                         }
                     } else {
                         Log.e(TAG, "Error loading following", task.getException());
-                        Toast.makeText(this, "Không thể tải danh sách following", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, getString(R.string.error_load_following_failed), Toast.LENGTH_SHORT).show();
                         showEmptyState(true);
                     }
                 });
@@ -165,12 +172,12 @@ public class FollowingListActivity extends AppCompatActivity implements UserAdap
         followRepository.followUser(user.getUserId())
                 .addOnCompleteListener(task -> {
                     if (task.isSuccessful()) {
-                        Toast.makeText(this, "Đã follow " + user.getUsername(), Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, getString(R.string.followed_user, user.getUsername()), Toast.LENGTH_SHORT).show();
                         // Update button state in adapter
                         userAdapter.notifyItemChanged(position);
                     } else {
                         Log.e(TAG, "Error following user", task.getException());
-                        Toast.makeText(this, "Không thể follow user", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, getString(R.string.error_follow_failed), Toast.LENGTH_SHORT).show();
                     }
                 });
     }
@@ -180,12 +187,12 @@ public class FollowingListActivity extends AppCompatActivity implements UserAdap
         followRepository.unfollowUser(user.getUserId())
                 .addOnCompleteListener(task -> {
                     if (task.isSuccessful()) {
-                        Toast.makeText(this, "Đã unfollow " + user.getUsername(), Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, getString(R.string.unfollowed_user, user.getUsername()), Toast.LENGTH_SHORT).show();
                         // Update button state in adapter
                         userAdapter.notifyItemChanged(position);
                     } else {
                         Log.e(TAG, "Error unfollowing user", task.getException());
-                        Toast.makeText(this, "Không thể unfollow user", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, getString(R.string.error_unfollow_failed), Toast.LENGTH_SHORT).show();
                     }
                 });
     }

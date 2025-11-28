@@ -1,6 +1,7 @@
 package com.example.friendzy.ui.profile;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -17,6 +18,7 @@ import com.example.friendzy.auth.AuthRepository;
 import com.example.friendzy.models.User;
 import com.example.friendzy.repositories.UserRepository;
 import com.example.friendzy.utils.ImageUtils;
+import com.example.friendzy.utils.LocaleHelper;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.imageview.ShapeableImageView;
@@ -48,6 +50,11 @@ public class EditProfileActivity extends AppCompatActivity {
     private String currentUserId;
     
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.onAttach(newBase));
+    }
+    
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_edit_profile);
@@ -58,7 +65,7 @@ public class EditProfileActivity extends AppCompatActivity {
         if (authRepository.getCurrentUser() != null) {
             currentUserId = authRepository.getCurrentUser().getUid();
         } else {
-            Toast.makeText(this, "User not logged in", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.user_not_logged_in), Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
@@ -112,7 +119,7 @@ public class EditProfileActivity extends AppCompatActivity {
                         currentUser = task.getResult();
                         displayUserProfile(currentUser);
                     } else {
-                        Toast.makeText(this, "Failed to load profile", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, getString(R.string.error_load_profile_failed), Toast.LENGTH_SHORT).show();
                         finish();
                     }
                 });
@@ -236,11 +243,11 @@ public class EditProfileActivity extends AppCompatActivity {
                     .addOnCompleteListener(task -> {
                         showLoading(false);
                         if (task.isSuccessful()) {
-                            Toast.makeText(this, "Profile updated successfully", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(this, getString(R.string.profile_updated_successfully), Toast.LENGTH_SHORT).show();
                             setResult(RESULT_OK);
                             finish();
                         } else {
-                            Toast.makeText(this, "Failed to update profile", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(this, getString(R.string.error_update_profile_failed), Toast.LENGTH_SHORT).show();
                         }
                     });
         }
@@ -255,17 +262,17 @@ public class EditProfileActivity extends AppCompatActivity {
                                 .addOnCompleteListener(updateTask -> {
                                     showLoading(false);
                                     if (updateTask.isSuccessful()) {
-                                        Toast.makeText(this, "Profile updated successfully", Toast.LENGTH_SHORT).show();
+                                        Toast.makeText(this, getString(R.string.profile_updated_successfully), Toast.LENGTH_SHORT).show();
                                         setResult(RESULT_OK);
                                         finish();
                                     } else {
-                                        Toast.makeText(this, "Failed to update profile", Toast.LENGTH_SHORT).show();
+                                        Toast.makeText(this, getString(R.string.error_update_profile_failed), Toast.LENGTH_SHORT).show();
                                     }
                                 });
                     } else {
                         showLoading(false);
                         tilUsername.setError("Username already taken");
-                        Toast.makeText(this, "Username is already taken", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, getString(R.string.error_username_taken), Toast.LENGTH_SHORT).show();
                     }
                 });
     }

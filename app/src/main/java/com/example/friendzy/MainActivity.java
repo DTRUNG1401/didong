@@ -1,5 +1,6 @@
 package com.example.friendzy;
 
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
@@ -19,6 +20,7 @@ import com.example.friendzy.ui.notifications.NotificationsFragment;
 import com.example.friendzy.ui.SampleDataActivity;
 import com.example.friendzy.ui.profile.ProfileActivity;
 import com.example.friendzy.ui.search.SearchFragment;
+import com.example.friendzy.utils.LocaleHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.navigation.NavigationBarView;
 
@@ -31,6 +33,11 @@ public class MainActivity extends AppCompatActivity {
     private Fragment currentFragment;
     private LinearLayout searchContainer;
     private View logoView;
+    
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.onAttach(newBase));
+    }
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {

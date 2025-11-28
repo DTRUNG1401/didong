@@ -136,5 +136,57 @@
     <string name="language_vietnamese">Tiếng Việt</string>
     <string name="language_current">Hiện tại: %1$s</string>
     <string name="language_changed">Ngôn ngữ đã được thay đổi. Vui lòng khởi động lại ứng dụng.</string>
+    
+    <!-- Additional Messages -->
+    <string name="change_password_coming_soon">Tính năng đổi mật khẩu sắp ra mắt</string>
+    <string name="about_app_message">Phiên bản 1.0.0\n\nỨng dụng mạng xã hội để kết nối với bạn bè.</string>
+    <string name="error_load_account_failed">Không thể tải thông tin tài khoản. Vui lòng đăng nhập lại.</string>
+    <string name="error_not_logged_in">Bạn chưa đăng nhập. Vui lòng đăng nhập lại.</string>
+    <string name="error_user_id_not_found">Không tìm thấy ID người dùng</string>
+    <string name="error_user_not_found">Không tìm thấy người dùng</string>
+    <string name="error_create_profile_failed">Tạo hồ sơ thất bại. Vui lòng thử lại.</string>
+    <string name="error_logout_failed">Lỗi đăng xuất. Vui lòng thử lại.</string>
+    <string name="profile_redirecting">Hồ sơ\n\nĐang chuyển đến Hồ sơ…</string>
+    <string name="search_coming_soon">Tìm kiếm\n\nTính năng tìm kiếm sắp ra mắt</string>
+    <string name="notifications_coming_soon">Thông báo\n\nThông báo sẽ xuất hiện ở đây</string>
+    <string name="user_not_logged_in">Người dùng chưa đăng nhập</string>
+    <string name="please_enter_text_or_add_media">Vui lòng nhập văn bản hoặc thêm phương tiện</string>
+    
+    <!-- Profile Edit Messages -->
+    <string name="error_load_profile_failed">Tải hồ sơ thất bại</string>
+    <string name="profile_updated_successfully">Cập nhật hồ sơ thành công</string>
+    <string name="error_update_profile_failed">Cập nhật hồ sơ thất bại</string>
+    <string name="error_username_taken">Tên người dùng đã được sử dụng</string>
+    
+    <!-- Permission Messages -->
+    <string name="permission_denied">Quyền truy cập bị từ chối</string>
+    <string name="error_loading_image">Lỗi tải ảnh</string>
+    <string name="error_compressing_image">Lỗi nén ảnh</string>
+    
+    <!-- Follow Messages -->
+    <string name="error_load_followers_failed">Không thể tải danh sách người theo dõi</string>
+    <string name="error_load_following_failed">Không thể tải danh sách đang theo dõi</string>
+    <string name="followed_user">Đã theo dõi %1$s</string>
+    <string name="error_follow_failed">Không thể theo dõi người dùng</string>
+    <string name="unfollowed_user">Đã bỏ theo dõi %1$s</string>
+    <string name="error_unfollow_failed">Không thể bỏ theo dõi người dùng</string>
+    <string name="error_occurred_try_again">Có lỗi xảy ra. Vui lòng thử lại.</string>
+    
+    <!-- Auth Messages -->
+    <string name="login_successful">Đăng nhập thành công!</string>
+    <string name="registration_successful">Đăng ký thành công!</string>
+    <string name="registration_creating_profile">Đăng ký thành công! Đang tạo hồ sơ…</string>
+    <string name="registration_firestore_warning">Đăng ký thành công! Vui lòng bật Firestore API trong Firebase Console.</string>
+    <string name="registration_profile_failed">Đăng ký thành công nhưng không thể tạo hồ sơ. Bạn vẫn có thể đăng nhập.</string>
+    
+    <!-- Error Messages Detail -->
+    <string name="error_google_sign_in_failed">Đăng nhập Google thất bại: %1$s</string>
+    <string name="error_google_auth_failed">Xác thực Google thất bại</string>
+    <string name="error_connection_timeout">Hết thời gian kết nối. Vui lòng kiểm tra internet và thử lại.</string>
+    <string name="error_firestore_not_enabled">Firestore API chưa được bật. Vui lòng bật trong Firebase Console.</string>
+    <string name="error_load_profile_failed_detail">Tải hồ sơ thất bại. Vui lòng thử lại.</string>
+    <string name="error_email_already_registered">Email này đã được đăng ký. Vui lòng đăng nhập thay vì đăng ký.</string>
+    <string name="error_weak_password">Mật khẩu quá yếu. Vui lòng sử dụng mật khẩu mạnh hơn.</string>
+    <string name="error_invalid_credentials">Email hoặc mật khẩu không đúng. Vui lòng thử lại.</string>
 </resources>
 

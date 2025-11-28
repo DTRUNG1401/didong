@@ -1,5 +1,6 @@
 package com.example.friendzy.ui;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -7,6 +8,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.friendzy.R;
+import com.example.friendzy.utils.LocaleHelper;
 import com.example.friendzy.utils.SampleDataGenerator;
 
 /**
@@ -18,6 +20,11 @@ public class SampleDataActivity extends AppCompatActivity {
     private Button btnGenerateData;
     private Button btnClearData;
     private TextView tvStatus;
+    
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.onAttach(newBase));
+    }
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {

@@ -136,4 +136,56 @@
     <string name="language_vietnamese">Tiếng Việt</string>
     <string name="language_current">Current: %1$s</string>
     <string name="language_changed">Language changed. Please restart the app.</string>
+    
+    <!-- Additional Messages -->
+    <string name="change_password_coming_soon">Change password feature coming soon</string>
+    <string name="about_app_message">Version 1.0.0\n\nA social media app for connecting with friends.</string>
+    <string name="error_load_account_failed">Unable to load account information. Please log in again.</string>
+    <string name="error_not_logged_in">You are not logged in. Please log in again.</string>
+    <string name="error_user_id_not_found">User ID not found</string>
+    <string name="error_user_not_found">User not found</string>
+    <string name="error_create_profile_failed">Failed to create profile. Please try again.</string>
+    <string name="error_logout_failed">Error logging out. Please try again.</string>
+    <string name="profile_redirecting">Profile\n\nRedirecting to Profile…</string>
+    <string name="search_coming_soon">Search\n\nSearch functionality coming soon</string>
+    <string name="notifications_coming_soon">Notifications\n\nNotifications will appear here</string>
+    <string name="user_not_logged_in">User not logged in</string>
+    <string name="please_enter_text_or_add_media">Please enter text or add media</string>
+    
+    <!-- Profile Edit Messages -->
+    <string name="error_load_profile_failed">Failed to load profile</string>
+    <string name="profile_updated_successfully">Profile updated successfully</string>
+    <string name="error_update_profile_failed">Failed to update profile</string>
+    <string name="error_username_taken">Username is already taken</string>
+    
+    <!-- Permission Messages -->
+    <string name="permission_denied">Permission denied</string>
+    <string name="error_loading_image">Error loading image</string>
+    <string name="error_compressing_image">Error compressing image</string>
+    
+    <!-- Follow Messages -->
+    <string name="error_load_followers_failed">Unable to load followers list</string>
+    <string name="error_load_following_failed">Unable to load following list</string>
+    <string name="followed_user">Followed %1$s</string>
+    <string name="error_follow_failed">Unable to follow user</string>
+    <string name="unfollowed_user">Unfollowed %1$s</string>
+    <string name="error_unfollow_failed">Unable to unfollow user</string>
+    <string name="error_occurred_try_again">An error occurred. Please try again.</string>
+    
+    <!-- Auth Messages -->
+    <string name="login_successful">Login successful!</string>
+    <string name="registration_successful">Registration successful!</string>
+    <string name="registration_creating_profile">Registration successful! Creating profile…</string>
+    <string name="registration_firestore_warning">Registration successful! Please enable Firestore API in Firebase Console.</string>
+    <string name="registration_profile_failed">Registration successful but failed to create profile. You can still login.</string>
+    
+    <!-- Error Messages Detail -->
+    <string name="error_google_sign_in_failed">Google sign in failed: %1$s</string>
+    <string name="error_google_auth_failed">Google authentication failed</string>
+    <string name="error_connection_timeout">Connection timeout. Please check your internet and try again.</string>
+    <string name="error_firestore_not_enabled">Firestore API is not enabled. Please enable it in Firebase Console.</string>
+    <string name="error_load_profile_failed_detail">Failed to load profile. Please try again.</string>
+    <string name="error_email_already_registered">This email is already registered. Please login instead.</string>
+    <string name="error_weak_password">Password is too weak. Please use a stronger password.</string>
+    <string name="error_invalid_credentials">Invalid email or password. Please try again.</string>
 </resources>

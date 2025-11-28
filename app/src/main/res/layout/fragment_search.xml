@@ -38,7 +38,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Search\n\nSearch functionality coming soon"
+                android:text="@string/search_coming_soon"
                 android:textSize="18sp"
                 android:textColor="@color/text_secondary"
                 android:gravity="center"

@@ -302,7 +302,7 @@ public class CreatePostFragment extends Fragment {
                     break;
             }
         } else {
-            Toast.makeText(requireContext(), "Permission denied", Toast.LENGTH_SHORT).show();
+            Toast.makeText(requireContext(), getString(R.string.permission_denied), Toast.LENGTH_SHORT).show();
         }
     }
     
@@ -433,7 +433,7 @@ public class CreatePostFragment extends Fragment {
     private void compressAndShowImage() {
         String imagePath = getRealPathFromURI(selectedMediaUri);
         if (imagePath == null) {
-            Toast.makeText(requireContext(), "Error loading image", Toast.LENGTH_SHORT).show();
+            Toast.makeText(requireContext(), getString(R.string.error_loading_image), Toast.LENGTH_SHORT).show();
             return;
         }
         
@@ -453,7 +453,7 @@ public class CreatePostFragment extends Fragment {
                     selectedMediaUri = Uri.fromFile(compressedImageFile);
                     showImagePreview();
                 } else {
-                    Toast.makeText(requireContext(), "Error compressing image", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(requireContext(), getString(R.string.error_compressing_image), Toast.LENGTH_SHORT).show();
                 }
             });
         }).start();
@@ -537,7 +537,7 @@ public class CreatePostFragment extends Fragment {
     
     private void createPost() {
         if (authRepository.getCurrentUser() == null || currentUser == null) {
-            Toast.makeText(requireContext(), "User not logged in", Toast.LENGTH_SHORT).show();
+            Toast.makeText(requireContext(), getString(R.string.user_not_logged_in), Toast.LENGTH_SHORT).show();
             return;
         }
         

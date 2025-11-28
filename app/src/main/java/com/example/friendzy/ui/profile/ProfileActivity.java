@@ -1,5 +1,6 @@
 package com.example.friendzy.ui.profile;
 
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -20,6 +21,7 @@ import com.example.friendzy.auth.AuthRepository;
 import com.example.friendzy.models.User;
 import com.example.friendzy.repositories.FollowRepository;
 import com.example.friendzy.repositories.UserRepository;
+import com.example.friendzy.utils.LocaleHelper;
 import com.google.android.gms.tasks.Task;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
@@ -62,6 +64,11 @@ public class ProfileActivity extends AppCompatActivity {
     private Handler handler;
     private ListenerRegistration followersListener;
     private ListenerRegistration followingListener;
+    
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.onAttach(newBase));
+    }
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -109,7 +116,7 @@ public class ProfileActivity extends AppCompatActivity {
             if (!hasInitialized) {
                 Log.w(TAG, "Auth timeout - no user found");
                 showLoading(false);
-                Toast.makeText(this, "Không thể tải thông tin tài khoản. Vui lòng đăng nhập lại.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, getString(R.string.error_load_account_failed), Toast.LENGTH_LONG).show();
                 finish();
             }
         }, AUTH_WAIT_TIMEOUT_MS);
@@ -127,7 +134,7 @@ public class ProfileActivity extends AppCompatActivity {
                 Log.w(TAG, "No user logged in");
                 handler.removeCallbacksAndMessages(null);
                 showLoading(false);
-                Toast.makeText(this, "Bạn chưa đăng nhập. Vui lòng đăng nhập lại.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, getString(R.string.error_not_logged_in), Toast.LENGTH_LONG).show();
                 finish();
             }
         };
@@ -252,7 +259,7 @@ public class ProfileActivity extends AppCompatActivity {
     
     private void loadUserProfile() {
         if (viewingUserId == null) {
-            Toast.makeText(this, "User ID not found", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.error_user_id_not_found), Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
@@ -303,7 +310,7 @@ public class ProfileActivity extends AppCompatActivity {
         FirebaseUser firebaseUser = firebaseAuth.getCurrentUser();
         if (firebaseUser == null) {
             showLoading(false);
-            Toast.makeText(this, "User not found", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.error_user_not_found), Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
@@ -331,7 +338,7 @@ public class ProfileActivity extends AppCompatActivity {
                     } else {
                         showLoading(false);
                         Log.e(TAG, "Failed to create user document", createTask.getException());
-                        Toast.makeText(this, "Failed to create profile. Please try again.", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, getString(R.string.error_create_profile_failed), Toast.LENGTH_LONG).show();
                     }
                 })
                 .addOnFailureListener(e -> {
@@ -506,7 +513,7 @@ public class ProfileActivity extends AppCompatActivity {
                 Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
             } else {
                 Log.e(TAG, "Error " + (isFollowing ? "unfollowing" : "following") + " user", followTask.getException());
-                Toast.makeText(this, "Có lỗi xảy ra. Vui lòng thử lại.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.error_occurred_try_again), Toast.LENGTH_SHORT).show();
             }
         });
     }

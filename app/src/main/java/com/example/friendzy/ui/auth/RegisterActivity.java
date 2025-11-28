@@ -1,5 +1,6 @@
 package com.example.friendzy.ui.auth;
 
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
@@ -13,6 +14,7 @@ import com.example.friendzy.R;
 import com.example.friendzy.auth.AuthRepository;
 import com.example.friendzy.models.User;
 import com.example.friendzy.repositories.UserRepository;
+import com.example.friendzy.utils.LocaleHelper;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.auth.AuthResult;
 import com.google.android.material.button.MaterialButton;
@@ -33,6 +35,11 @@ public class RegisterActivity extends AppCompatActivity {
     private boolean isNavigating = false;
     private boolean isLoading = false;
     private Task<AuthResult> currentRegisterTask;
+    
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.onAttach(newBase));
+    }
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -99,7 +106,7 @@ public class RegisterActivity extends AppCompatActivity {
                 isLoading = false;
                 // Nếu đã đăng ký thành công nhưng chưa navigate, vẫn cho vào app
                 if (authRepository.isUserLoggedIn()) {
-                    Toast.makeText(this, "Registration successful! Creating profile...", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(R.string.registration_creating_profile), Toast.LENGTH_SHORT).show();
                     navigateToMain();
                 }
             }
@@ -126,7 +133,7 @@ public class RegisterActivity extends AppCompatActivity {
                                         isLoading = false;
                                         isNavigating = true;
                                         if (createTask.isSuccessful()) {
-                                            Toast.makeText(this, "Registration successful!", Toast.LENGTH_SHORT).show();
+                                            Toast.makeText(this, getString(R.string.registration_successful), Toast.LENGTH_SHORT).show();
                                             navigateToMain();
                                         } else {
                                             // Auth successful but Firestore failed - still allow login
@@ -134,12 +141,12 @@ public class RegisterActivity extends AppCompatActivity {
                                             if (exception != null) {
                                                 String errorMsg = exception.getMessage();
                                                 if (errorMsg != null && (errorMsg.contains("PERMISSION_DENIED") || errorMsg.contains("API has not been used"))) {
-                                                    Toast.makeText(this, "Registration successful! Please enable Firestore API in Firebase Console.", Toast.LENGTH_LONG).show();
+                                                    Toast.makeText(this, getString(R.string.registration_firestore_warning), Toast.LENGTH_LONG).show();
                                                 } else {
-                                                    Toast.makeText(this, "Registration successful but failed to create profile. You can still login.", Toast.LENGTH_LONG).show();
+                                                    Toast.makeText(this, getString(R.string.registration_profile_failed), Toast.LENGTH_LONG).show();
                                                 }
                                             } else {
-                                                Toast.makeText(this, "Registration successful but failed to create profile. You can still login.", Toast.LENGTH_LONG).show();
+                                                Toast.makeText(this, getString(R.string.registration_profile_failed), Toast.LENGTH_LONG).show();
                                             }
                                             navigateToMain();
                                         }
@@ -238,9 +245,9 @@ public class RegisterActivity extends AppCompatActivity {
         } else if (message.contains("invalid-email")) {
             return getString(R.string.error_email_invalid);
         } else if (message.contains("email-already-in-use")) {
-            return "This email is already registered. Please login instead.";
+            return getString(R.string.error_email_already_registered);
         } else if (message.contains("weak-password")) {
-            return "Password is too weak. Please use a stronger password.";
+            return getString(R.string.error_weak_password);
         }
         
         return getString(R.string.error_register_failed);

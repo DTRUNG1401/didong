@@ -21,7 +21,7 @@ public class ProfileFragment extends Fragment {
         // This is just a placeholder
         TextView tvPlaceholder = view.findViewById(R.id.tvPlaceholder);
         if (tvPlaceholder != null) {
-            tvPlaceholder.setText("Profile\n\nRedirecting to Profile...");
+            tvPlaceholder.setText(getString(R.string.profile_redirecting));
         }
         
         return view;
