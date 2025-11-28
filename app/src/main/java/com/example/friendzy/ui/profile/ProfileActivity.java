@@ -3,6 +3,9 @@ package com.example.friendzy.ui.profile;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.ProgressBar;
@@ -19,12 +22,16 @@ import com.example.friendzy.repositories.UserRepository;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.imageview.ShapeableImageView;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.squareup.picasso.Picasso;
 
 public class ProfileActivity extends AppCompatActivity {
     
+    private static final String TAG = "ProfileActivity";
     private static final String EXTRA_USER_ID = "user_id";
     private static final int REQUEST_CODE_EDIT_PROFILE = 100;
+    private static final int AUTH_WAIT_TIMEOUT_MS = 3000; // 3 giây timeout
     
     private MaterialToolbar toolbar;
     private ShapeableImageView ivAvatar;
@@ -41,9 +48,13 @@ public class ProfileActivity extends AppCompatActivity {
     
     private UserRepository userRepository;
     private AuthRepository authRepository;
+    private FirebaseAuth firebaseAuth;
+    private FirebaseAuth.AuthStateListener authStateListener;
     private String currentUserId;
     private String viewingUserId; // User ID của profile đang xem
     private boolean isOwnProfile;
+    private boolean hasInitialized = false;
+    private Handler handler;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -52,23 +63,93 @@ public class ProfileActivity extends AppCompatActivity {
         
         userRepository = new UserRepository();
         authRepository = new AuthRepository();
-        
-        // Lấy user ID từ intent (nếu có) - nếu không có thì xem profile của chính mình
-        viewingUserId = getIntent().getStringExtra(EXTRA_USER_ID);
-        if (viewingUserId == null) {
-            // Xem profile của chính mình
-            if (authRepository.getCurrentUser() != null) {
-                viewingUserId = authRepository.getCurrentUser().getUid();
-            }
-        }
-        
-        if (authRepository.getCurrentUser() != null) {
-            currentUserId = authRepository.getCurrentUser().getUid();
-            isOwnProfile = currentUserId.equals(viewingUserId);
-        }
+        firebaseAuth = FirebaseAuth.getInstance();
+        handler = new Handler(Looper.getMainLooper());
         
         initViews();
         setupToolbar();
+        
+        // Lấy user ID từ intent (nếu có) - nếu không có thì xem profile của chính mình
+        viewingUserId = getIntent().getStringExtra(EXTRA_USER_ID);
+        
+        // Nếu đã có viewingUserId từ intent, load ngay
+        if (viewingUserId != null) {
+            initializeProfile();
+        } else {
+            // Nếu không có, cần đợi Firebase Auth sẵn sàng để lấy current user
+            waitForAuthAndLoadProfile();
+        }
+    }
+    
+    /**
+     * Đợi Firebase Auth sẵn sàng và load profile của user hiện tại
+     */
+    private void waitForAuthAndLoadProfile() {
+        // Thử lấy user ngay lập tức
+        FirebaseUser currentUser = firebaseAuth.getCurrentUser();
+        if (currentUser != null) {
+            viewingUserId = currentUser.getUid();
+            initializeProfile();
+            return;
+        }
+        
+        // Nếu chưa có, đợi auth state listener
+        showLoading(true);
+        
+        // Timeout handler - nếu sau 3 giây vẫn chưa có user thì báo lỗi
+        handler.postDelayed(() -> {
+            if (!hasInitialized) {
+                Log.w(TAG, "Auth timeout - no user found");
+                showLoading(false);
+                Toast.makeText(this, "Không thể tải thông tin tài khoản. Vui lòng đăng nhập lại.", Toast.LENGTH_LONG).show();
+                finish();
+            }
+        }, AUTH_WAIT_TIMEOUT_MS);
+        
+        // Đăng ký AuthStateListener để đợi auth state sẵn sàng
+        authStateListener = firebaseAuth -> {
+            FirebaseUser user = firebaseAuth.getCurrentUser();
+            if (user != null && !hasInitialized) {
+                hasInitialized = true;
+                viewingUserId = user.getUid();
+                handler.removeCallbacksAndMessages(null); // Hủy timeout
+                initializeProfile();
+            } else if (user == null && !hasInitialized) {
+                // User không đăng nhập
+                Log.w(TAG, "No user logged in");
+                handler.removeCallbacksAndMessages(null);
+                showLoading(false);
+                Toast.makeText(this, "Bạn chưa đăng nhập. Vui lòng đăng nhập lại.", Toast.LENGTH_LONG).show();
+                finish();
+            }
+        };
+        
+        firebaseAuth.addAuthStateListener(authStateListener);
+    }
+    
+    /**
+     * Khởi tạo và load profile
+     */
+    private void initializeProfile() {
+        if (hasInitialized || viewingUserId == null) {
+            return; // Đã khởi tạo rồi hoặc chưa có user ID
+        }
+        
+        hasInitialized = true;
+        
+        // Lấy current user ID
+        FirebaseUser currentUser = firebaseAuth.getCurrentUser();
+        if (currentUser != null) {
+            currentUserId = currentUser.getUid();
+            isOwnProfile = currentUserId.equals(viewingUserId);
+        }
+        
+        // Setup avatar click listener - chỉ cho phép edit nếu là profile của chính mình
+        if (isOwnProfile) {
+            ivAvatar.setOnClickListener(v -> openEditProfile());
+        }
+        
+        // Load profile
         loadUserProfile();
     }
     
@@ -102,11 +183,6 @@ public class ProfileActivity extends AppCompatActivity {
                 Toast.makeText(this, "Follow feature coming soon", Toast.LENGTH_SHORT).show();
             }
         });
-        
-        // Avatar click listener - chỉ cho phép edit nếu là profile của chính mình
-        if (isOwnProfile) {
-            ivAvatar.setOnClickListener(v -> openEditProfile());
-        }
     }
     
     private void setupToolbar() {
@@ -137,29 +213,83 @@ public class ProfileActivity extends AppCompatActivity {
         
         userRepository.getUser(viewingUserId)
                 .addOnCompleteListener(task -> {
-                    showLoading(false);
                     if (task.isSuccessful() && task.getResult() != null) {
+                        // User document tồn tại - hiển thị profile
                         User user = task.getResult();
+                        showLoading(false);
                         displayUserProfile(user);
                         loadUserCounts();
                     } else {
-                        String errorMessage = "Failed to load profile";
-                        if (task.getException() != null) {
-                            Exception exception = task.getException();
-                            String message = exception.getMessage();
-                            if (message != null) {
-                                if (message.contains("PERMISSION_DENIED") || message.contains("API has not been used")) {
-                                    errorMessage = "Firestore API is not enabled. Please enable it in Firebase Console.";
-                                } else if (message.contains("network")) {
-                                    errorMessage = "Network error. Please check your connection.";
-                                } else {
-                                    errorMessage = "Error: " + message;
+                        // User document không tồn tại
+                        if (isOwnProfile) {
+                            // Nếu là profile của chính mình, tự động tạo user document
+                            Log.w(TAG, "User document does not exist, creating: " + viewingUserId);
+                            createUserProfileAndLoad();
+                        } else {
+                            // Nếu là profile của user khác, hiển thị lỗi
+                            showLoading(false);
+                            String errorMessage = "User profile not found";
+                            if (task.getException() != null) {
+                                Exception exception = task.getException();
+                                String message = exception.getMessage();
+                                if (message != null) {
+                                    if (message.contains("PERMISSION_DENIED") || message.contains("API has not been used")) {
+                                        errorMessage = "Firestore API is not enabled. Please enable it in Firebase Console.";
+                                    } else if (message.contains("network")) {
+                                        errorMessage = "Network error. Please check your connection.";
+                                    } else {
+                                        errorMessage = "Error: " + message;
+                                    }
                                 }
                             }
+                            Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
                         }
-                        Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
-                        // Don't finish, let user see the error and go back manually
                     }
+                });
+    }
+    
+    /**
+     * Tạo user document mới và load profile
+     */
+    private void createUserProfileAndLoad() {
+        FirebaseUser firebaseUser = firebaseAuth.getCurrentUser();
+        if (firebaseUser == null) {
+            showLoading(false);
+            Toast.makeText(this, "User not found", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+        
+        String email = firebaseUser.getEmail();
+        String displayName = firebaseUser.getDisplayName();
+        
+        // Tạo username từ email (lấy phần trước @)
+        String username = email != null && email.contains("@") 
+                ? email.substring(0, email.indexOf("@")) 
+                : "user_" + viewingUserId.substring(0, 8);
+        
+        // Nếu displayName null, dùng username
+        if (displayName == null || displayName.isEmpty()) {
+            displayName = username;
+        }
+        
+        User newUser = new User(viewingUserId, email != null ? email : "", username, displayName);
+        userRepository.createUser(newUser)
+                .addOnCompleteListener(createTask -> {
+                    if (createTask.isSuccessful()) {
+                        Log.d(TAG, "User document created, reloading profile");
+                        // Sau khi tạo xong, load lại profile
+                        loadUserProfile();
+                    } else {
+                        showLoading(false);
+                        Log.e(TAG, "Failed to create user document", createTask.getException());
+                        Toast.makeText(this, "Failed to create profile. Please try again.", Toast.LENGTH_LONG).show();
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    showLoading(false);
+                    Log.e(TAG, "Error creating user document", e);
+                    Toast.makeText(this, "Failed to create profile. Please try again.", Toast.LENGTH_LONG).show();
                 });
     }
     
@@ -230,6 +360,19 @@ public class ProfileActivity extends AppCompatActivity {
         if (requestCode == REQUEST_CODE_EDIT_PROFILE && resultCode == RESULT_OK) {
             // Reload profile after editing
             loadUserProfile();
+        }
+    }
+    
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // Remove auth state listener để tránh memory leak
+        if (authStateListener != null && firebaseAuth != null) {
+            firebaseAuth.removeAuthStateListener(authStateListener);
+        }
+        // Remove all pending callbacks
+        if (handler != null) {
+            handler.removeCallbacksAndMessages(null);
         }
     }
     
