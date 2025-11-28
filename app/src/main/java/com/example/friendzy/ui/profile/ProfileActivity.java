@@ -218,6 +218,27 @@ public class ProfileActivity extends AppCompatActivity {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             getSupportActionBar().setDisplayShowHomeEnabled(true);
         }
+        
+        // Setup menu item click listener
+        toolbar.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == R.id.action_settings) {
+                openSettings();
+                return true;
+            }
+            return false;
+        });
+    }
+    
+    /**
+     * Update toolbar to show/hide Settings button based on isOwnProfile
+     */
+    private void updateToolbarMenu() {
+        if (toolbar != null) {
+            toolbar.getMenu().clear();
+            if (isOwnProfile) {
+                toolbar.inflateMenu(R.menu.menu_profile);
+            }
+        }
     }
     
     @Override
@@ -358,6 +379,9 @@ public class ProfileActivity extends AppCompatActivity {
         if (getSupportActionBar() != null) {
             getSupportActionBar().setTitle(user.getUsername());
         }
+        
+        // Update toolbar menu (show Settings button if own profile)
+        updateToolbarMenu();
     }
     
     private void loadUserCounts() {
@@ -508,6 +532,11 @@ public class ProfileActivity extends AppCompatActivity {
     private void openEditProfile() {
         Intent intent = new Intent(this, EditProfileActivity.class);
         startActivityForResult(intent, REQUEST_CODE_EDIT_PROFILE);
+    }
+    
+    private void openSettings() {
+        Intent intent = new Intent(this, com.example.friendzy.ui.settings.SettingsActivity.class);
+        startActivity(intent);
     }
     
     @Override

@@ -59,6 +59,10 @@
             android:name=".ui.SampleDataActivity"
             android:exported="false"
             android:theme="@style/Theme.Friendzy" />
+        <activity
+            android:name=".ui.settings.SettingsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Friendzy" />
         
         <!-- FileProvider for sharing files -->
         <provider
