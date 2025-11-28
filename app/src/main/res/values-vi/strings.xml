@@ -46,6 +46,9 @@
     <string name="posts">Bài viết</string>
     <string name="followers">Người theo dõi</string>
     <string name="following">Đang theo dõi</string>
+    <string name="followed">Đã follow</string>
+    <string name="follower">Follower</string>
+    <string name="likes_stat">Thích</string>
     <string name="no_posts_yet">Chưa có bài viết</string>
     <string name="no_users_found">Không tìm thấy người dùng</string>
     <string name="avatar_description">Ảnh đại diện người dùng</string>

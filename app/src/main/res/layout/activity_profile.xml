@@ -4,22 +4,24 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background_light"
+    android:background="@color/white"
     tools:context=".ui.profile.ProfileActivity">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appBarLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar">
+        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
+        android:background="@color/white"
+        android:elevation="0dp">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            android:background="?attr/colorPrimary"
-            app:titleTextColor="@android:color/white"
-            app:navigationIconTint="@android:color/white"
+            android:background="@color/white"
+            app:titleTextColor="@color/text_primary"
+            app:navigationIconTint="@color/text_primary"
             app:title="@string/profile_title" />
 
     </com.google.android.material.appbar.AppBarLayout>
@@ -27,7 +29,8 @@
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+        app:layout_behavior="@string/appbar_scrolling_view_behavior"
+        android:fillViewport="true">
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
@@ -41,153 +44,221 @@
                 android:layout_height="wrap_content"
                 app:layout_constraintTop_toTopOf="parent">
 
-                <!-- Avatar -->
-                <com.google.android.material.imageview.ShapeableImageView
-                    android:id="@+id/ivAvatar"
+                <!-- Avatar with Edit Button -->
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:id="@+id/avatarContainer"
                     android:layout_width="100dp"
                     android:layout_height="100dp"
-                    android:layout_marginStart="16dp"
-                    android:scaleType="centerCrop"
-                    android:src="@android:drawable/ic_menu_gallery"
-                    app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.App.CircularImageView"
+                    android:layout_marginTop="8dp"
                     app:layout_constraintTop_toTopOf="parent"
                     app:layout_constraintStart_toStartOf="parent"
-                    android:contentDescription="@string/avatar_description" />
+                    app:layout_constraintEnd_toStartOf="@id/statsLayout">
+
+                    <com.google.android.material.imageview.ShapeableImageView
+                        android:id="@+id/ivAvatar"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="centerCrop"
+                        android:src="@android:drawable/ic_menu_gallery"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.App.CircularImageView"
+                        android:contentDescription="@string/avatar_description" />
+
+                    <!-- Edit Avatar Button (only for own profile) -->
+                    <ImageButton
+                        android:id="@+id/btnEditAvatar"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_marginEnd="0dp"
+                        android:layout_marginBottom="0dp"
+                        android:background="@drawable/bg_circle_blue"
+                        android:src="@android:drawable/ic_menu_add"
+                        android:contentDescription="@string/change_avatar"
+                        android:scaleType="fitCenter"
+                        android:padding="6dp"
+                        android:tint="@android:color/white"
+                        android:visibility="gone"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintBottom_toBottomOf="parent" />
+
+                </androidx.constraintlayout.widget.ConstraintLayout>
 
                 <!-- Stats Row -->
                 <LinearLayout
                     android:id="@+id/statsLayout"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="32dp"
+                    android:layout_marginStart="24dp"
+                    android:layout_marginEnd="8dp"
                     android:orientation="horizontal"
                     android:gravity="center"
-                    app:layout_constraintTop_toTopOf="@id/ivAvatar"
-                    app:layout_constraintStart_toEndOf="@id/ivAvatar"
+                    android:weightSum="3"
+                    app:layout_constraintTop_toTopOf="@id/avatarContainer"
+                    app:layout_constraintBottom_toBottomOf="@id/avatarContainer"
+                    app:layout_constraintStart_toEndOf="@id/avatarContainer"
                     app:layout_constraintEnd_toEndOf="parent">
 
-                    <!-- Posts Count -->
+                    <!-- Following Count (Đã follow) -->
                     <LinearLayout
+                        android:id="@+id/followingCountLayout"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:orientation="vertical"
-                        android:gravity="center">
-                        <TextView
-                            android:id="@+id/tvPostsCount"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0"
-                            android:textSize="18sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/text_primary" />
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/posts"
-                            android:textSize="12sp"
-                            android:textColor="@color/text_secondary" />
-                    </LinearLayout>
-
-                    <!-- Followers Count -->
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:background="?attr/selectableItemBackground">
-                        <TextView
-                            android:id="@+id/tvFollowersCount"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0"
-                            android:textSize="18sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/text_primary" />
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/followers"
-                            android:textSize="12sp"
-                            android:textColor="@color/text_secondary" />
-                    </LinearLayout>
-
-                    <!-- Following Count -->
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical"
-                        android:gravity="center"
+                        android:gravity="center_horizontal"
+                        android:padding="4dp"
                         android:clickable="true"
                         android:focusable="true"
                         android:background="?attr/selectableItemBackground">
                         <TextView
                             android:id="@+id/tvFollowingCount"
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="0"
-                            android:textSize="18sp"
+                            android:textSize="20sp"
                             android:textStyle="bold"
-                            android:textColor="@color/text_primary" />
+                            android:textColor="@color/text_primary"
+                            android:gravity="center"
+                            android:includeFontPadding="false" />
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/following"
-                            android:textSize="12sp"
-                            android:textColor="@color/text_secondary" />
+                            android:layout_marginTop="4dp"
+                            android:text="@string/followed"
+                            android:textSize="13sp"
+                            android:textColor="@color/text_secondary"
+                            android:gravity="center" />
+                    </LinearLayout>
+
+                    <!-- Followers Count (Follower) -->
+                    <LinearLayout
+                        android:id="@+id/followersCountLayout"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:gravity="center_horizontal"
+                        android:padding="4dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:background="?attr/selectableItemBackground">
+                        <TextView
+                            android:id="@+id/tvFollowersCount"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="0"
+                            android:textSize="20sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/text_primary"
+                            android:gravity="center"
+                            android:includeFontPadding="false" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/follower"
+                            android:textSize="13sp"
+                            android:textColor="@color/text_secondary"
+                            android:gravity="center" />
+                    </LinearLayout>
+
+                    <!-- Likes Count (Thích) -->
+                    <LinearLayout
+                        android:id="@+id/likesCountLayout"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:gravity="center_horizontal"
+                        android:padding="4dp">
+                        <TextView
+                            android:id="@+id/tvLikesCount"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="0"
+                            android:textSize="20sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/text_primary"
+                            android:gravity="center"
+                            android:includeFontPadding="false" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/likes_stat"
+                            android:textSize="13sp"
+                            android:textColor="@color/text_secondary"
+                            android:gravity="center" />
                     </LinearLayout>
 
                 </LinearLayout>
 
-                <!-- Username -->
-                <TextView
-                    android:id="@+id/tvUsername"
+                <!-- Username Row with Edit Button -->
+                <LinearLayout
+                    android:id="@+id/usernameRow"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"
-                    app:layout_constraintTop_toBottomOf="@id/ivAvatar"
-                    app:layout_constraintStart_toStartOf="@id/ivAvatar" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    app:layout_constraintTop_toBottomOf="@id/avatarContainer"
+                    app:layout_constraintStart_toStartOf="@id/avatarContainer">
+                    
+                    <TextView
+                        android:id="@+id/tvUsername"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text_primary" />
+                    
+                    <ImageButton
+                        android:id="@+id/btnEditUsername"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_marginStart="8dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:src="@android:drawable/ic_menu_edit"
+                        android:contentDescription="@string/edit_profile"
+                        android:scaleType="fitCenter"
+                        android:padding="4dp"
+                        android:tint="@color/text_secondary"
+                        android:visibility="gone" />
+                </LinearLayout>
 
-                <!-- Display Name -->
+                <!-- Display Name (Handle) -->
                 <TextView
                     android:id="@+id/tvDisplayName"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:textSize="14sp"
-                    android:textColor="@color/text_primary"
-                    app:layout_constraintTop_toBottomOf="@id/tvUsername"
-                    app:layout_constraintStart_toStartOf="@id/ivAvatar" />
+                    android:textColor="@color/text_secondary"
+                    app:layout_constraintTop_toBottomOf="@id/usernameRow"
+                    app:layout_constraintStart_toStartOf="@id/avatarContainer" />
 
                 <!-- Bio -->
                 <TextView
                     android:id="@+id/tvBio"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="12dp"
                     android:textSize="14sp"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="@color/text_primary"
                     android:maxLines="3"
                     android:ellipsize="end"
                     app:layout_constraintTop_toBottomOf="@id/tvDisplayName"
-                    app:layout_constraintStart_toStartOf="@id/ivAvatar"
+                    app:layout_constraintStart_toStartOf="@id/avatarContainer"
                     app:layout_constraintEnd_toEndOf="parent" />
 
                 <!-- Edit Profile / Follow Button -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnEditProfile"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="40dp"
                     android:layout_marginTop="16dp"
                     android:text="@string/edit_profile"
                     android:textSize="14sp"
+                    android:backgroundTint="@color/primary"
                     app:layout_constraintTop_toBottomOf="@id/tvBio"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintEnd_toEndOf="parent" />
@@ -203,27 +274,14 @@
                 android:background="@color/divider"
                 app:layout_constraintTop_toBottomOf="@id/profileHeader" />
 
-            <!-- Posts Grid Title -->
-            <TextView
-                android:id="@+id/tvPostsTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/posts"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary"
-                app:layout_constraintTop_toBottomOf="@id/divider"
-                app:layout_constraintStart_toStartOf="parent" />
-
             <!-- Posts Grid (RecyclerView) -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvPosts"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="8dp"
                 android:nestedScrollingEnabled="false"
-                app:layout_constraintTop_toBottomOf="@id/tvPostsTitle"
+                app:layout_constraintTop_toBottomOf="@id/divider"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintBottom_toBottomOf="parent"
@@ -238,7 +296,7 @@
                 android:textSize="16sp"
                 android:textColor="@color/text_secondary"
                 android:visibility="gone"
-                app:layout_constraintTop_toBottomOf="@id/tvPostsTitle"
+                app:layout_constraintTop_toBottomOf="@id/divider"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintBottom_toBottomOf="parent"
@@ -259,4 +317,3 @@
     </androidx.core.widget.NestedScrollView>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
-

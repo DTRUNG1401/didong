@@ -9,6 +9,7 @@ import android.os.Looper;
 import android.util.Log;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.ImageButton;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -18,8 +19,10 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.friendzy.R;
 import com.example.friendzy.auth.AuthRepository;
+import com.example.friendzy.models.Post;
 import com.example.friendzy.models.User;
 import com.example.friendzy.repositories.FollowRepository;
+import com.example.friendzy.repositories.PostRepository;
 import com.example.friendzy.repositories.UserRepository;
 import com.example.friendzy.utils.LocaleHelper;
 import com.google.android.gms.tasks.Task;
@@ -30,6 +33,8 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.squareup.picasso.Picasso;
+import java.text.DecimalFormat;
+import java.util.List;
 
 public class ProfileActivity extends AppCompatActivity {
     
@@ -43,15 +48,18 @@ public class ProfileActivity extends AppCompatActivity {
     private TextView tvUsername;
     private TextView tvDisplayName;
     private TextView tvBio;
-    private TextView tvPostsCount;
+    private TextView tvLikesCount;
     private TextView tvFollowersCount;
     private TextView tvFollowingCount;
+    private ImageButton btnEditAvatar;
+    private ImageButton btnEditUsername;
     private MaterialButton btnEditProfile;
     private RecyclerView rvPosts;
     private TextView tvEmptyState;
     private ProgressBar progressBar;
     
     private UserRepository userRepository;
+    private PostRepository postRepository;
     private FollowRepository followRepository;
     private AuthRepository authRepository;
     private FirebaseAuth firebaseAuth;
@@ -76,6 +84,7 @@ public class ProfileActivity extends AppCompatActivity {
         setContentView(R.layout.activity_profile);
         
         userRepository = new UserRepository();
+        postRepository = new PostRepository();
         followRepository = new FollowRepository();
         authRepository = new AuthRepository();
         firebaseAuth = FirebaseAuth.getInstance();
@@ -174,9 +183,11 @@ public class ProfileActivity extends AppCompatActivity {
         tvUsername = findViewById(R.id.tvUsername);
         tvDisplayName = findViewById(R.id.tvDisplayName);
         tvBio = findViewById(R.id.tvBio);
-        tvPostsCount = findViewById(R.id.tvPostsCount);
+        tvLikesCount = findViewById(R.id.tvLikesCount);
         tvFollowersCount = findViewById(R.id.tvFollowersCount);
         tvFollowingCount = findViewById(R.id.tvFollowingCount);
+        btnEditAvatar = findViewById(R.id.btnEditAvatar);
+        btnEditUsername = findViewById(R.id.btnEditUsername);
         btnEditProfile = findViewById(R.id.btnEditProfile);
         rvPosts = findViewById(R.id.rvPosts);
         tvEmptyState = findViewById(R.id.tvEmptyState);
@@ -189,7 +200,7 @@ public class ProfileActivity extends AppCompatActivity {
         // For now, hide RecyclerView until posts are implemented
         rvPosts.setVisibility(View.GONE);
         
-        // Setup button click listener
+        // Setup button click listeners
         btnEditProfile.setOnClickListener(v -> {
             if (isOwnProfile) {
                 openEditProfile();
@@ -198,9 +209,16 @@ public class ProfileActivity extends AppCompatActivity {
             }
         });
         
+        if (btnEditAvatar != null) {
+            btnEditAvatar.setOnClickListener(v -> openEditProfile());
+        }
+        
+        if (btnEditUsername != null) {
+            btnEditUsername.setOnClickListener(v -> openEditProfile());
+        }
+        
         // Setup click listeners for followers/following counts
-        // Make the parent LinearLayout clickable instead of just TextView
-        View followersLayout = (View) tvFollowersCount.getParent();
+        View followersLayout = findViewById(R.id.followersCountLayout);
         if (followersLayout != null) {
             followersLayout.setOnClickListener(v -> {
                 if (viewingUserId != null) {
@@ -209,7 +227,7 @@ public class ProfileActivity extends AppCompatActivity {
             });
         }
         
-        View followingLayout = (View) tvFollowingCount.getParent();
+        View followingLayout = findViewById(R.id.followingCountLayout);
         if (followingLayout != null) {
             followingLayout.setOnClickListener(v -> {
                 if (viewingUserId != null) {
@@ -349,11 +367,14 @@ public class ProfileActivity extends AppCompatActivity {
     }
     
     private void displayUserProfile(User user) {
-        // Set username
-        tvUsername.setText("@" + user.getUsername());
+        // Set username (display name or username without @)
+        String displayName = user.getDisplayName() != null && !user.getDisplayName().isEmpty() 
+                ? user.getDisplayName() 
+                : user.getUsername();
+        tvUsername.setText(displayName);
         
-        // Set display name
-        tvDisplayName.setText(user.getDisplayName());
+        // Set handle (username with @)
+        tvDisplayName.setText("@" + user.getUsername());
         
         // Set bio
         if (user.getBio() != null && !user.getBio().isEmpty()) {
@@ -374,10 +395,22 @@ public class ProfileActivity extends AppCompatActivity {
             ivAvatar.setImageResource(R.drawable.ic_launcher_foreground);
         }
         
-        // Update button text
+        // Show/hide edit buttons based on own profile
         if (isOwnProfile) {
+            if (btnEditAvatar != null) {
+                btnEditAvatar.setVisibility(View.VISIBLE);
+            }
+            if (btnEditUsername != null) {
+                btnEditUsername.setVisibility(View.VISIBLE);
+            }
             btnEditProfile.setText(getString(R.string.edit_profile));
         } else {
+            if (btnEditAvatar != null) {
+                btnEditAvatar.setVisibility(View.GONE);
+            }
+            if (btnEditUsername != null) {
+                btnEditUsername.setVisibility(View.GONE);
+            }
             // Check if following and set button text accordingly
             checkFollowStatus();
         }
@@ -397,17 +430,51 @@ public class ProfileActivity extends AppCompatActivity {
                 .addOnCompleteListener(task -> {
                     if (task.isSuccessful() && task.getResult() != null) {
                         User user = task.getResult();
-                        tvPostsCount.setText(String.valueOf(user.getPostCount()));
-                        tvFollowersCount.setText(String.valueOf(user.getFollowerCount()));
-                        tvFollowingCount.setText(String.valueOf(user.getFollowingCount()));
+                        tvFollowersCount.setText(formatNumber(user.getFollowerCount()));
+                        tvFollowingCount.setText(formatNumber(user.getFollowingCount()));
                     }
                 });
         
         // Also update counts in background
         userRepository.updateUserCounts(viewingUserId);
         
+        // Load and calculate total likes from posts
+        loadTotalLikes();
+        
         // Setup real-time listeners for follow counts
         setupRealtimeFollowCounts();
+    }
+    
+    /**
+     * Tính tổng số likes từ tất cả posts của user
+     */
+    private void loadTotalLikes() {
+        if (viewingUserId == null) return;
+        
+        postRepository.getUserPosts(viewingUserId, 1000) // Get all posts (large limit)
+                .addOnCompleteListener(task -> {
+                    if (task.isSuccessful() && task.getResult() != null) {
+                        List<Post> posts = task.getResult();
+                        long totalLikes = 0;
+                        for (Post post : posts) {
+                            totalLikes += post.getLikeCount();
+                        }
+                        tvLikesCount.setText(formatNumber(totalLikes));
+                    } else {
+                        tvLikesCount.setText("0");
+                    }
+                });
+    }
+    
+    /**
+     * Format số với dấu phẩy cho số lớn (ví dụ: 1.255, 1.538)
+     */
+    private String formatNumber(long number) {
+        if (number >= 1000) {
+            DecimalFormat df = new DecimalFormat("#,###");
+            return df.format(number);
+        }
+        return String.valueOf(number);
     }
     
     /**
@@ -433,7 +500,7 @@ public class ProfileActivity extends AppCompatActivity {
             
             if (snapshot != null) {
                 int count = snapshot.size();
-                tvFollowersCount.setText(String.valueOf(count));
+                tvFollowersCount.setText(formatNumber(count));
             }
         });
         
@@ -446,7 +513,7 @@ public class ProfileActivity extends AppCompatActivity {
             
             if (snapshot != null) {
                 int count = snapshot.size();
-                tvFollowingCount.setText(String.valueOf(count));
+                tvFollowingCount.setText(formatNumber(count));
             }
         });
     }
