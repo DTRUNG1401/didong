@@ -423,8 +423,10 @@ public class CreatePostFragment extends Fragment {
         }
         
         if (isVideo) {
-            // For video, compress first (required!)
-            compressAndShowVideo();
+            // For video - temporarily skip compression (compression disabled due to dependency issue)
+            // TODO: Re-enable video compression when dependency is fixed
+            showVideoPreview();
+            // compressAndShowVideo(); // Temporarily disabled
         } else {
             // For image, compress first
             compressAndShowImage();

@@ -6,24 +6,18 @@ import android.net.Uri;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import com.otaliastudios.transcoder.Transcoder;
-import com.otaliastudios.transcoder.TranscoderListener;
-import com.otaliastudios.transcoder.common.TrackType;
-import com.otaliastudios.transcoder.strategy.DefaultVideoStrategy;
-import com.otaliastudios.transcoder.strategy.TrackStrategy;
-import com.otaliastudios.transcoder.strategy.size.FractionResizer;
-import com.otaliastudios.transcoder.strategy.size.PassThroughResizer;
-import com.otaliastudios.transcoder.strategy.size.Resizer;
 
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.Future;
 
 /**
  * Utilities cho xử lý video
  * Bao gồm: compress, upload
+ * 
+ * NOTE: Video compression is temporarily disabled due to dependency issue.
+ * TODO: Re-enable when Transcoder library dependency is fixed.
+ * See FIX_VIDEO_COMPRESSION_DEPENDENCY.md for details.
  */
 public class VideoUtils {
     private static final String TAG = "VideoUtils";
@@ -39,11 +33,7 @@ public class VideoUtils {
     
     /**
      * Compress video với thông số mặc định (1080p, 3 Mbps, 30fps)
-     * @param context Application context
-     * @param inputUri Uri của video gốc
-     * @param outputFile File output đã được compress
-     * @param listener Listener để nhận callback khi compress xong
-     * @return Future để có thể cancel nếu cần
+     * TEMPORARILY DISABLED - Returns null and calls listener.onCompressionFailed()
      */
     @Nullable
     public static Future<Void> compressVideo(
@@ -58,15 +48,7 @@ public class VideoUtils {
     
     /**
      * Compress video với thông số tùy chỉnh
-     * @param context Application context
-     * @param inputUri Uri của video gốc
-     * @param outputFile File output đã được compress
-     * @param targetWidth Độ rộng mục tiêu
-     * @param targetHeight Độ cao mục tiêu
-     * @param targetBitrate Bitrate mục tiêu (bps)
-     * @param targetFramerate Framerate mục tiêu (fps)
-     * @param listener Listener để nhận callback khi compress xong
-     * @return Future để có thể cancel nếu cần
+     * TEMPORARILY DISABLED - Returns null and calls listener.onCompressionFailed()
      */
     @Nullable
     public static Future<Void> compressVideo(
@@ -79,116 +61,15 @@ public class VideoUtils {
             int targetFramerate,
             @Nullable CompressionListener listener) {
         
-        try {
-            // Get video info to determine if compression is needed
-            VideoInfo videoInfo = getVideoInfo(context, inputUri);
-            if (videoInfo == null) {
-                Log.e(TAG, "Failed to get video info");
-                if (listener != null) {
-                    listener.onCompressionFailed(new Exception("Failed to get video info"));
-                }
-                return null;
-            }
-            
-            Log.d(TAG, String.format("Original video: %dx%d, %d fps, %.2f MB",
-                    videoInfo.width, videoInfo.height, videoInfo.framerate, 
-                    videoInfo.fileSizeBytes / (1024.0 * 1024.0)));
-            
-            // Determine target resolution based on original video orientation
-            int finalTargetWidth = targetWidth;
-            int finalTargetHeight = targetHeight;
-            
-            // If video is landscape, swap dimensions
-            if (videoInfo.width > videoInfo.height) {
-                finalTargetWidth = targetHeight;
-                finalTargetHeight = targetWidth;
-            }
-            
-            // Calculate scale factor to maintain aspect ratio
-            float scaleWidth = (float) finalTargetWidth / videoInfo.width;
-            float scaleHeight = (float) finalTargetHeight / videoInfo.height;
-            float scale = Math.min(scaleWidth, scaleHeight);
-            
-            // If scale >= 1, video is already smaller than target, use pass-through
-            Resizer resizer = scale >= 1.0f 
-                    ? new PassThroughResizer() 
-                    : new FractionResizer(scale);
-            
-            // Create output directory if needed
-            File outputDir = outputFile.getParentFile();
-            if (outputDir != null && !outputDir.exists()) {
-                outputDir.mkdirs();
-            }
-            
-            // Create video strategy
-            TrackStrategy videoStrategy = new DefaultVideoStrategy.Builder()
-                    .keyFrameInterval(3f) // Key frame every 3 seconds
-                    .frameRate(targetFramerate)
-                    .bitRate(targetBitrate)
-                    .resizer(resizer)
-                    .build();
-            
-            Log.d(TAG, "Starting video compression...");
-            if (listener != null) {
-                listener.onCompressionStarted();
-            }
-            
-            // Start transcoding
-            Future<Void> future = Transcoder.into(outputFile.getAbsolutePath())
-                    .addDataSource(context, inputUri)
-                    .setVideoTrackStrategy(videoStrategy)
-                    .setListener(new TranscoderListener() {
-                        @Override
-                        public void onTranscodeProgress(double progress) {
-                            Log.d(TAG, "Compression progress: " + (int) (progress * 100) + "%");
-                            if (listener != null) {
-                                listener.onCompressionProgress((float) progress);
-                            }
-                        }
-                        
-                        @Override
-                        public void onTranscodeCompleted(int successCode) {
-                            long compressedSize = outputFile.length();
-                            double compressionRatio = (1.0 - (double) compressedSize / videoInfo.fileSizeBytes) * 100;
-                            
-                            Log.d(TAG, String.format("Compression completed! " +
-                                    "Original: %.2f MB, Compressed: %.2f MB, Ratio: %.1f%%",
-                                    videoInfo.fileSizeBytes / (1024.0 * 1024.0),
-                                    compressedSize / (1024.0 * 1024.0),
-                                    compressionRatio));
-                            
-                            if (listener != null) {
-                                listener.onCompressionCompleted(outputFile);
-                            }
-                        }
-                        
-                        @Override
-                        public void onTranscodeCanceled() {
-                            Log.d(TAG, "Compression canceled");
-                            if (listener != null) {
-                                listener.onCompressionFailed(new Exception("Compression canceled"));
-                            }
-                        }
-                        
-                        @Override
-                        public void onTranscodeFailed(@NonNull Throwable exception) {
-                            Log.e(TAG, "Compression failed", exception);
-                            if (listener != null) {
-                                listener.onCompressionFailed(exception);
-                            }
-                        }
-                    })
-                    .transcode();
-            
-            return future;
-            
-        } catch (Exception e) {
-            Log.e(TAG, "Error starting video compression", e);
-            if (listener != null) {
-                listener.onCompressionFailed(e);
-            }
-            return null;
+        Log.w(TAG, "Video compression is temporarily disabled. Uploading original video without compression.");
+        Log.w(TAG, "WARNING: This will use more Firebase Storage. Please enable compression before production.");
+        
+        // Notify listener that compression failed (actually disabled)
+        if (listener != null) {
+            listener.onCompressionFailed(new Exception("Video compression is temporarily disabled. Please check dependency configuration."));
         }
+        
+        return null;
     }
     
     /**
@@ -231,7 +112,7 @@ public class VideoUtils {
                         inputStream.close();
                     }
                 }
-            } catch (IOException e) {
+            } catch (Exception e) {
                 Log.e(TAG, "Error getting file size", e);
             }
             

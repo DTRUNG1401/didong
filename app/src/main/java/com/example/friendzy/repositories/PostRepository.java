@@ -58,8 +58,40 @@ public class PostRepository {
             return Tasks.forException(new Exception("User not logged in"));
         }
         
-        // TODO: Filter by following users
-        // For now, get all posts sorted by createdAt
+        // Lấy danh sách following users
+        FollowRepository followRepository = new FollowRepository();
+        return followRepository.getFollowing(currentUserId, 100) // Lấy tối đa 100 người đang follow
+                .continueWithTask(followingTask -> {
+                    if (!followingTask.isSuccessful()) {
+                        Log.e(TAG, "Error getting following users", followingTask.getException());
+                        // Fallback: get all posts if can't get following list
+                        return getFeedPostsFallback(limit, currentUserId);
+                    }
+                    
+                    List<com.example.friendzy.models.User> followingUsers = followingTask.getResult();
+                    
+                    // Nếu không follow ai, chỉ lấy posts của chính mình
+                    if (followingUsers == null || followingUsers.isEmpty()) {
+                        List<String> userIds = new ArrayList<>();
+                        userIds.add(currentUserId);
+                        return getPostsFromUsers(userIds, limit, currentUserId);
+                    }
+                    
+                    // Thêm current user vào danh sách để hiển thị posts của chính mình
+                    List<String> userIds = new ArrayList<>();
+                    userIds.add(currentUserId);
+                    for (com.example.friendzy.models.User user : followingUsers) {
+                        userIds.add(user.getUserId());
+                    }
+                    
+                    return getPostsFromUsers(userIds, limit, currentUserId);
+                });
+    }
+    
+    /**
+     * Fallback method: lấy tất cả posts nếu không lấy được following list
+     */
+    private Task<List<Post>> getFeedPostsFallback(int limit, String currentUserId) {
         return firestore.collection(COLLECTION_POSTS)
                 .orderBy("createdAt", Query.Direction.DESCENDING)
                 .limit(limit)
@@ -83,14 +115,87 @@ public class PostRepository {
                         
                         return posts;
                     } else {
-                        Log.e(TAG, "Error getting feed posts", task.getException());
+                        Log.e(TAG, "Error getting feed posts fallback", task.getException());
                         throw task.getException();
                     }
                 });
     }
     
     /**
-     * Lấy thêm posts (pagination)
+     * Lấy posts từ danh sách users
+     * Firestore whereIn chỉ hỗ trợ tối đa 10 items, nên cần chia batch
+     */
+    private Task<List<Post>> getPostsFromUsers(List<String> userIds, int limit, String currentUserId) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Tasks.forResult(new ArrayList<>());
+        }
+        
+        // Firestore whereIn chỉ hỗ trợ tối đa 10 items
+        final int BATCH_SIZE = 10;
+        List<Task<QuerySnapshot>> tasks = new ArrayList<>();
+        
+        // Chia userIds thành các batch
+        for (int i = 0; i < userIds.size(); i += BATCH_SIZE) {
+            int end = Math.min(i + BATCH_SIZE, userIds.size());
+            List<String> batch = userIds.subList(i, end);
+            
+            Task<QuerySnapshot> batchTask = firestore.collection(COLLECTION_POSTS)
+                    .whereIn("userId", batch)
+                    .orderBy("createdAt", Query.Direction.DESCENDING)
+                    .limit(limit)
+                    .get();
+            
+            tasks.add(batchTask);
+        }
+        
+        // Đợi tất cả queries hoàn thành và merge kết quả
+        return Tasks.whenAllSuccess(tasks)
+                .continueWith(allTasks -> {
+                    List<Post> allPosts = new ArrayList<>();
+                    List<String> postIds = new ArrayList<>();
+                    
+                    if (allTasks.isSuccessful() && allTasks.getResult() != null) {
+                        for (Object obj : allTasks.getResult()) {
+                            if (obj instanceof QuerySnapshot) {
+                                QuerySnapshot snapshot = (QuerySnapshot) obj;
+                                for (QueryDocumentSnapshot document : snapshot) {
+                                    Post post = Post.fromDocument(document);
+                                    allPosts.add(post);
+                                    postIds.add(post.getPostId());
+                                }
+                            }
+                        }
+                    }
+                    
+                    // Sắp xếp lại theo thời gian (vì queries từ nhiều batch)
+                    allPosts.sort((p1, p2) -> {
+                        if (p1.getCreatedAt() == null || p2.getCreatedAt() == null) {
+                            return 0;
+                        }
+                        return p2.getCreatedAt().compareTo(p1.getCreatedAt());
+                    });
+                    
+                    // Giới hạn số lượng posts
+                    if (allPosts.size() > limit) {
+                        allPosts = allPosts.subList(0, limit);
+                        // Update postIds accordingly
+                        postIds.clear();
+                        for (Post post : allPosts) {
+                            postIds.add(post.getPostId());
+                        }
+                    }
+                    
+                    // Check which posts are liked by current user
+                    if (!postIds.isEmpty() && currentUserId != null) {
+                        checkLikedPosts(allPosts, postIds, currentUserId);
+                    }
+                    
+                    return allPosts;
+                });
+    }
+    
+    /**
+     * Lấy thêm posts (pagination) - chỉ từ following users
      */
     public Task<List<Post>> getMoreFeedPosts(Timestamp lastPostTime, int limit) {
         String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
@@ -98,6 +203,40 @@ public class PostRepository {
             return Tasks.forException(new Exception("User not logged in"));
         }
         
+        // Lấy danh sách following users
+        FollowRepository followRepository = new FollowRepository();
+        return followRepository.getFollowing(currentUserId, 100)
+                .continueWithTask(followingTask -> {
+                    if (!followingTask.isSuccessful()) {
+                        Log.e(TAG, "Error getting following users for pagination", followingTask.getException());
+                        // Fallback: get all posts
+                        return getMoreFeedPostsFallback(lastPostTime, limit, currentUserId);
+                    }
+                    
+                    List<com.example.friendzy.models.User> followingUsers = followingTask.getResult();
+                    
+                    // Nếu không follow ai, chỉ lấy posts của chính mình
+                    if (followingUsers == null || followingUsers.isEmpty()) {
+                        List<String> userIds = new ArrayList<>();
+                        userIds.add(currentUserId);
+                        return getMorePostsFromUsers(userIds, lastPostTime, limit, currentUserId);
+                    }
+                    
+                    // Thêm current user vào danh sách
+                    List<String> userIds = new ArrayList<>();
+                    userIds.add(currentUserId);
+                    for (com.example.friendzy.models.User user : followingUsers) {
+                        userIds.add(user.getUserId());
+                    }
+                    
+                    return getMorePostsFromUsers(userIds, lastPostTime, limit, currentUserId);
+                });
+    }
+    
+    /**
+     * Fallback method cho pagination
+     */
+    private Task<List<Post>> getMoreFeedPostsFallback(Timestamp lastPostTime, int limit, String currentUserId) {
         return firestore.collection(COLLECTION_POSTS)
                 .orderBy("createdAt", Query.Direction.DESCENDING)
                 .startAfter(lastPostTime)
@@ -115,16 +254,84 @@ public class PostRepository {
                             postIds.add(post.getPostId());
                         }
                         
-                        // Check which posts are liked by current user
                         if (!postIds.isEmpty() && currentUserId != null) {
                             checkLikedPosts(posts, postIds, currentUserId);
                         }
                         
                         return posts;
                     } else {
-                        Log.e(TAG, "Error getting more feed posts", task.getException());
+                        Log.e(TAG, "Error getting more feed posts fallback", task.getException());
                         throw task.getException();
                     }
+                });
+    }
+    
+    /**
+     * Lấy thêm posts từ danh sách users (pagination)
+     */
+    private Task<List<Post>> getMorePostsFromUsers(List<String> userIds, Timestamp lastPostTime, int limit, String currentUserId) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Tasks.forResult(new ArrayList<>());
+        }
+        
+        final int BATCH_SIZE = 10;
+        List<Task<QuerySnapshot>> tasks = new ArrayList<>();
+        
+        // Chia userIds thành các batch
+        for (int i = 0; i < userIds.size(); i += BATCH_SIZE) {
+            int end = Math.min(i + BATCH_SIZE, userIds.size());
+            List<String> batch = userIds.subList(i, end);
+            
+            Task<QuerySnapshot> batchTask = firestore.collection(COLLECTION_POSTS)
+                    .whereIn("userId", batch)
+                    .orderBy("createdAt", Query.Direction.DESCENDING)
+                    .startAfter(lastPostTime)
+                    .limit(limit)
+                    .get();
+            
+            tasks.add(batchTask);
+        }
+        
+        return Tasks.whenAllSuccess(tasks)
+                .continueWith(allTasks -> {
+                    List<Post> allPosts = new ArrayList<>();
+                    List<String> postIds = new ArrayList<>();
+                    
+                    if (allTasks.isSuccessful() && allTasks.getResult() != null) {
+                        for (Object obj : allTasks.getResult()) {
+                            if (obj instanceof QuerySnapshot) {
+                                QuerySnapshot snapshot = (QuerySnapshot) obj;
+                                for (QueryDocumentSnapshot document : snapshot) {
+                                    Post post = Post.fromDocument(document);
+                                    allPosts.add(post);
+                                    postIds.add(post.getPostId());
+                                }
+                            }
+                        }
+                    }
+                    
+                    // Sắp xếp lại theo thời gian
+                    allPosts.sort((p1, p2) -> {
+                        if (p1.getCreatedAt() == null || p2.getCreatedAt() == null) {
+                            return 0;
+                        }
+                        return p2.getCreatedAt().compareTo(p1.getCreatedAt());
+                    });
+                    
+                    // Giới hạn số lượng
+                    if (allPosts.size() > limit) {
+                        allPosts = allPosts.subList(0, limit);
+                        postIds.clear();
+                        for (Post post : allPosts) {
+                            postIds.add(post.getPostId());
+                        }
+                    }
+                    
+                    if (!postIds.isEmpty() && currentUserId != null) {
+                        checkLikedPosts(allPosts, postIds, currentUserId);
+                    }
+                    
+                    return allPosts;
                 });
     }
     

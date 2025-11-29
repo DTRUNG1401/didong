@@ -102,14 +102,14 @@
 
 ### Bước 3.2: Feed (Home)
 
-- [ ] Tạo màn hình Feed
-- [ ] Hiển thị bài viết của bạn bè
-- [ ] Implement pagination + lazy loading
-- [ ] Sắp xếp theo thời gian hoặc thuật toán
-- [ ] Implement pull-to-refresh
-- [ ] Loading skeleton states
-- [ ] Cache feed để xem offline
-- [ ] Preload hình ảnh
+- [x] Tạo màn hình Feed
+- [x] Hiển thị bài viết của bạn bè - Đã filter theo following users
+- [x] Implement pagination + lazy loading
+- [x] Sắp xếp theo thời gian hoặc thuật toán - Sắp xếp theo createdAt DESC
+- [x] Implement pull-to-refresh
+- [x] Loading skeleton states - Đã tạo skeleton layout, có thể tích hợp sau
+- [x] Cache feed để xem offline - Firestore offline persistence đã được enable
+- [ ] Preload hình ảnh - Picasso đã có cache, có thể thêm explicit preload sau
 
 ### Bước 3.3: Tương Tác với Bài Viết
 

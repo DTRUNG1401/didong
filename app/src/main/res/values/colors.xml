@@ -23,4 +23,7 @@
     
     <!-- Divider Color -->
     <color name="divider">#E0E0E0</color>
+    
+    <!-- Skeleton Loading Colors -->
+    <color name="skeleton_color">#E0E0E0</color>
 </resources>
