@@ -170,6 +170,8 @@
     <string name="permission_denied">Quyền truy cập bị từ chối</string>
     <string name="error_loading_image">Lỗi tải ảnh</string>
     <string name="error_compressing_image">Lỗi nén ảnh</string>
+    <string name="error_loading_video">Lỗi tải video</string>
+    <string name="error_compressing_video">Lỗi nén video. Vui lòng thử lại.</string>
     
     <!-- Follow Messages -->
     <string name="error_load_followers_failed">Không thể tải danh sách người theo dõi</string>

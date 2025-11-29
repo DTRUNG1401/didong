@@ -170,6 +170,8 @@
     <string name="permission_denied">Permission denied</string>
     <string name="error_loading_image">Error loading image</string>
     <string name="error_compressing_image">Error compressing image</string>
+    <string name="error_loading_video">Error loading video</string>
+    <string name="error_compressing_video">Error compressing video. Please try again.</string>
     
     <!-- Follow Messages -->
     <string name="error_load_followers_failed">Unable to load followers list</string>

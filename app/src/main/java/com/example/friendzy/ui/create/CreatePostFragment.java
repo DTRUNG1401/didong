@@ -36,6 +36,7 @@ import com.example.friendzy.models.User;
 import com.example.friendzy.repositories.PostRepository;
 import com.example.friendzy.repositories.UserRepository;
 import com.example.friendzy.utils.ImageUtils;
+import com.example.friendzy.utils.VideoUtils;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.textfield.TextInputEditText;
@@ -88,6 +89,8 @@ public class CreatePostFragment extends Fragment {
     private Uri selectedMediaUri;
     private boolean isVideo = false;
     private File compressedImageFile;
+    private File compressedVideoFile;
+    private java.util.concurrent.Future<Void> compressionFuture; // To cancel compression if needed
     private String currentMediaPath;
     
     // Repositories
@@ -420,8 +423,8 @@ public class CreatePostFragment extends Fragment {
         }
         
         if (isVideo) {
-            // For video, just show preview
-            showVideoPreview();
+            // For video, compress first (required!)
+            compressAndShowVideo();
         } else {
             // For image, compress first
             compressAndShowImage();
@@ -471,15 +474,113 @@ public class CreatePostFragment extends Fragment {
                 .into(imagePreview);
     }
     
+    private void compressAndShowVideo() {
+        if (selectedMediaUri == null) {
+            return;
+        }
+        
+        // Check if video needs compression
+        VideoUtils.VideoInfo videoInfo = VideoUtils.getVideoInfo(requireContext(), selectedMediaUri);
+        if (videoInfo == null) {
+            Toast.makeText(requireContext(), getString(R.string.error_loading_video), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        // Show loading
+        progressOverlay.setVisibility(View.VISIBLE);
+        progressText.setText(getString(R.string.compressing_media));
+        progressPercent.setVisibility(View.VISIBLE);
+        progressPercent.setText("0%");
+        
+        // Create output file for compressed video
+        File outputDir = requireContext().getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+        if (outputDir == null) {
+            outputDir = requireContext().getFilesDir();
+        }
+        File compressedVideoDir = new File(outputDir, "compressed_videos");
+        if (!compressedVideoDir.exists()) {
+            compressedVideoDir.mkdirs();
+        }
+        
+        String outputFileName = "compressed_" + System.currentTimeMillis() + ".mp4";
+        compressedVideoFile = new File(compressedVideoDir, outputFileName);
+        
+        // Start compression
+        compressionFuture = VideoUtils.compressVideo(
+                requireContext(),
+                selectedMediaUri,
+                compressedVideoFile,
+                new VideoUtils.CompressionListener() {
+                    @Override
+                    public void onCompressionStarted() {
+                        Log.d(TAG, "Video compression started");
+                    }
+                    
+                    @Override
+                    public void onCompressionProgress(float progress) {
+                        requireActivity().runOnUiThread(() -> {
+                            progressPercent.setText(String.format("%.0f%%", progress * 100));
+                        });
+                    }
+                    
+                    @Override
+                    public void onCompressionCompleted(File outputFile) {
+                        requireActivity().runOnUiThread(() -> {
+                            progressOverlay.setVisibility(View.GONE);
+                            
+                            // Update selectedMediaUri to use compressed video
+                            selectedMediaUri = Uri.fromFile(outputFile);
+                            compressedVideoFile = outputFile;
+                            
+                            // Show preview
+                            showVideoPreview();
+                            
+                            // Show success message
+                            long originalSize = videoInfo.fileSizeBytes;
+                            long compressedSize = outputFile.length();
+                            double compressionRatio = (1.0 - (double) compressedSize / originalSize) * 100;
+                            
+                            String message = String.format(
+                                    "Video compressed! Saved %.1f%% (%.1f MB -> %.1f MB)",
+                                    compressionRatio,
+                                    originalSize / (1024.0 * 1024.0),
+                                    compressedSize / (1024.0 * 1024.0)
+                            );
+                            Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+                            
+                            updatePostButtonState();
+                        });
+                    }
+                    
+                    @Override
+                    public void onCompressionFailed(Throwable exception) {
+                        requireActivity().runOnUiThread(() -> {
+                            progressOverlay.setVisibility(View.GONE);
+                            Log.e(TAG, "Video compression failed", exception);
+                            Toast.makeText(requireContext(), 
+                                    getString(R.string.error_compressing_video), 
+                                    Toast.LENGTH_LONG).show();
+                            
+                            // Show original video preview anyway
+                            showVideoPreview();
+                        });
+                    }
+                });
+    }
+    
     private void showVideoPreview() {
         mediaCardView.setVisibility(View.VISIBLE);
         addMediaCardView.setVisibility(View.GONE);
         videoPlayIcon.setVisibility(View.VISIBLE);
         
-        // Get video thumbnail
+        // Get video thumbnail - use compressed video if available
+        Uri videoUri = compressedVideoFile != null && compressedVideoFile.exists() 
+                ? Uri.fromFile(compressedVideoFile) 
+                : selectedMediaUri;
+        
         android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
         try {
-            retriever.setDataSource(requireContext(), selectedMediaUri);
+            retriever.setDataSource(requireContext(), videoUri);
             Bitmap bitmap = retriever.getFrameAtTime();
             if (bitmap != null) {
                 imagePreview.setImageBitmap(bitmap);
@@ -496,9 +597,16 @@ public class CreatePostFragment extends Fragment {
     }
     
     private void removeMedia() {
+        // Cancel compression if in progress
+        if (compressionFuture != null && !compressionFuture.isDone()) {
+            compressionFuture.cancel(true);
+        }
+        
         selectedMediaUri = null;
         isVideo = false;
         compressedImageFile = null;
+        compressedVideoFile = null;
+        compressionFuture = null;
         currentMediaPath = null;
         
         mediaCardView.setVisibility(View.GONE);
@@ -639,7 +747,12 @@ public class CreatePostFragment extends Fragment {
     }
     
     private void uploadVideo(String postId) {
-        if (selectedMediaUri == null) {
+        // Use compressed video if available, otherwise use original
+        Uri videoUri = (compressedVideoFile != null && compressedVideoFile.exists()) 
+                ? Uri.fromFile(compressedVideoFile) 
+                : selectedMediaUri;
+        
+        if (videoUri == null) {
             return;
         }
         
@@ -648,7 +761,7 @@ public class CreatePostFragment extends Fragment {
             progressPercent.setText(String.format("%.0f%%", progress));
         };
         
-        postRepository.uploadPostVideo(postId, selectedMediaUri, progressListener)
+        postRepository.uploadPostVideo(postId, videoUri, progressListener)
                 .addOnSuccessListener(videoUrl -> {
                     // Update post with video URL
                     postRepository.getFirestore().collection("posts").document(postId)
@@ -710,6 +823,15 @@ public class CreatePostFragment extends Fragment {
     
     private void resetForm() {
         captionEditText.setText("");
+        
+        // Clean up compressed files
+        if (compressedImageFile != null && compressedImageFile.exists()) {
+            compressedImageFile.delete();
+        }
+        if (compressedVideoFile != null && compressedVideoFile.exists()) {
+            compressedVideoFile.delete();
+        }
+        
         removeMedia();
     }
     
