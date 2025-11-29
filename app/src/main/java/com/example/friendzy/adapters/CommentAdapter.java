@@ -1,0 +1,222 @@
+package com.example.friendzy.adapters;
+
+import android.content.Context;
+import android.text.format.DateUtils;
+import android.util.Log;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageButton;
+import android.widget.TextView;
+import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import com.example.friendzy.R;
+import com.example.friendzy.models.Comment;
+import com.google.firebase.Timestamp;
+import com.squareup.picasso.Picasso;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Adapter cho danh sách comments
+ */
+public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentViewHolder> {
+    private static final String TAG = "CommentAdapter";
+    
+    private List<Comment> comments;
+    private CommentInteractionListener listener;
+    private Context context;
+    
+    public CommentAdapter(List<Comment> comments, CommentInteractionListener listener) {
+        this.comments = comments != null ? comments : new ArrayList<>();
+        this.listener = listener;
+    }
+    
+    @NonNull
+    @Override
+    public CommentViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        context = parent.getContext();
+        View view = LayoutInflater.from(context).inflate(R.layout.item_comment, parent, false);
+        return new CommentViewHolder(view);
+    }
+    
+    @Override
+    public void onBindViewHolder(@NonNull CommentViewHolder holder, int position) {
+        Comment comment = comments.get(position);
+        holder.bind(comment);
+    }
+    
+    @Override
+    public int getItemCount() {
+        return comments.size();
+    }
+    
+    public void updateComments(List<Comment> newComments) {
+        this.comments = newComments != null ? newComments : new ArrayList<>();
+        notifyDataSetChanged();
+    }
+    
+    public void addComment(Comment comment) {
+        if (comments == null) {
+            comments = new ArrayList<>();
+        }
+        comments.add(comment);
+        notifyItemInserted(comments.size() - 1);
+    }
+    
+    public void updateComment(int position, Comment comment) {
+        if (position >= 0 && position < comments.size()) {
+            comments.set(position, comment);
+            notifyItemChanged(position);
+        }
+    }
+    
+    class CommentViewHolder extends RecyclerView.ViewHolder {
+        private com.google.android.material.imageview.ShapeableImageView ivAvatar;
+        private TextView tvUsername;
+        private TextView tvCommentText;
+        private TextView tvTime;
+        private TextView tvLikeCount;
+        private TextView tvReply;
+        private TextView tvViewReplies;
+        private ImageButton btnLike;
+        private RecyclerView rvReplies;
+        private CommentAdapter repliesAdapter;
+        
+        public CommentViewHolder(@NonNull View itemView) {
+            super(itemView);
+            
+            ivAvatar = itemView.findViewById(R.id.ivAvatar);
+            tvUsername = itemView.findViewById(R.id.tvUsername);
+            tvCommentText = itemView.findViewById(R.id.tvCommentText);
+            tvTime = itemView.findViewById(R.id.tvTime);
+            tvLikeCount = itemView.findViewById(R.id.tvLikeCount);
+            tvReply = itemView.findViewById(R.id.tvReply);
+            tvViewReplies = itemView.findViewById(R.id.tvViewReplies);
+            btnLike = itemView.findViewById(R.id.btnLike);
+            rvReplies = itemView.findViewById(R.id.rvReplies);
+            
+            // Setup replies RecyclerView
+            rvReplies.setLayoutManager(new LinearLayoutManager(itemView.getContext()));
+            repliesAdapter = new CommentAdapter(new ArrayList<>(), listener);
+            rvReplies.setAdapter(repliesAdapter);
+        }
+        
+        public void bind(Comment comment) {
+            if (comment == null) {
+                return;
+            }
+            
+            // Username
+            tvUsername.setText(comment.getUsername() != null ? comment.getUsername() : "Unknown");
+            
+            // Comment text
+            tvCommentText.setText(comment.getText() != null ? comment.getText() : "");
+            
+            // Time
+            if (comment.getCreatedAt() != null) {
+                String timeAgo = getTimeAgo(comment.getCreatedAt());
+                tvTime.setText(timeAgo);
+            } else {
+                tvTime.setText("");
+            }
+            
+            // Avatar
+            if (comment.getUserAvatarUrl() != null && !comment.getUserAvatarUrl().isEmpty()) {
+                Picasso.get()
+                        .load(comment.getUserAvatarUrl())
+                        .placeholder(R.drawable.ic_launcher_foreground)
+                        .error(R.drawable.ic_launcher_foreground)
+                        .into(ivAvatar);
+            } else {
+                ivAvatar.setImageResource(R.drawable.ic_launcher_foreground);
+            }
+            
+            // Avatar click - navigate to profile
+            ivAvatar.setOnClickListener(v -> {
+                if (listener != null && comment.getUserId() != null) {
+                    listener.onUserClick(comment.getUserId());
+                }
+            });
+            
+            // Username click - navigate to profile
+            tvUsername.setOnClickListener(v -> {
+                if (listener != null && comment.getUserId() != null) {
+                    listener.onUserClick(comment.getUserId());
+                }
+            });
+            
+            // Like count
+            if (comment.getLikeCount() > 0) {
+                tvLikeCount.setVisibility(View.VISIBLE);
+                tvLikeCount.setText(comment.getLikeCount() + (comment.getLikeCount() == 1 ? " like" : " likes"));
+            } else {
+                tvLikeCount.setVisibility(View.GONE);
+            }
+            
+            // Like button
+            updateLikeButton(comment.isLiked());
+            btnLike.setOnClickListener(v -> {
+                if (listener != null) {
+                    listener.onLikeClick(comment, getAdapterPosition());
+                }
+            });
+            
+            // Reply button
+            tvReply.setOnClickListener(v -> {
+                if (listener != null) {
+                    listener.onReplyClick(comment);
+                }
+            });
+            
+            // View replies - TODO: implement loading replies
+            tvViewReplies.setVisibility(View.GONE);
+            
+            // Hide replies section for now (can be expanded later)
+            rvReplies.setVisibility(View.GONE);
+        }
+        
+        private void updateLikeButton(boolean isLiked) {
+            if (isLiked) {
+                btnLike.setImageResource(R.drawable.ic_heart_filled);
+                btnLike.setColorFilter(ContextCompat.getColor(itemView.getContext(), R.color.error));
+            } else {
+                btnLike.setImageResource(R.drawable.ic_heart_outline);
+                btnLike.setColorFilter(ContextCompat.getColor(itemView.getContext(), R.color.text_secondary));
+            }
+        }
+        
+        private String getTimeAgo(Timestamp timestamp) {
+            long now = System.currentTimeMillis();
+            long time = timestamp.toDate().getTime();
+            long diff = now - time;
+            
+            if (diff < DateUtils.MINUTE_IN_MILLIS) {
+                return "now";
+            } else if (diff < DateUtils.HOUR_IN_MILLIS) {
+                long minutes = diff / DateUtils.MINUTE_IN_MILLIS;
+                return minutes + "m";
+            } else if (diff < DateUtils.DAY_IN_MILLIS) {
+                long hours = diff / DateUtils.HOUR_IN_MILLIS;
+                return hours + "h";
+            } else if (diff < DateUtils.WEEK_IN_MILLIS) {
+                long days = diff / DateUtils.DAY_IN_MILLIS;
+                return days + "d";
+            } else {
+                long weeks = diff / DateUtils.WEEK_IN_MILLIS;
+                return weeks + "w";
+            }
+        }
+    }
+    
+    /**
+     * Interface cho các interaction với comment
+     */
+    public interface CommentInteractionListener {
+        void onLikeClick(Comment comment, int position);
+        void onReplyClick(Comment comment);
+        void onUserClick(String userId);
+    }
+}

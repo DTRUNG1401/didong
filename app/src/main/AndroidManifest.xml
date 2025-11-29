@@ -67,6 +67,10 @@
             android:name=".ui.settings.LanguageSelectionActivity"
             android:exported="false"
             android:theme="@style/Theme.Friendzy" />
+        <activity
+            android:name=".ui.comments.CommentsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Friendzy" />
         
         <!-- FileProvider for sharing files -->
         <provider

@@ -350,8 +350,14 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
     
     @Override
     public void onCommentClick(Post post) {
-        // TODO: Implement comment
-        Toast.makeText(getContext(), "Comment feature coming soon", Toast.LENGTH_SHORT).show();
+        if (post.getPostId() == null) {
+            Toast.makeText(getContext(), "Post ID not found", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        // Open CommentsActivity
+        Intent intent = com.example.friendzy.ui.comments.CommentsActivity.createIntent(getContext(), post.getPostId());
+        startActivity(intent);
     }
     
     @Override

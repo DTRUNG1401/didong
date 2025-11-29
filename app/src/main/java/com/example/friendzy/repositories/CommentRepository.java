@@ -35,41 +35,119 @@ public class CommentRepository {
     }
     
     /**
-     * Lấy danh sách comments của một post
+     * Lấy danh sách comments của một post (chỉ top-level comments, không bao gồm replies)
      */
     public Task<List<Comment>> getPostComments(String postId, int limit) {
+        // Lấy tất cả comments của post, sau đó filter để chỉ lấy top-level comments
+        // Vì Firestore không hỗ trợ OR query cho null và empty string
         return firestore.collection(COLLECTION_COMMENTS)
                 .whereEqualTo("postId", postId)
-                .whereEqualTo("parentCommentId", "") // Only top-level comments
                 .orderBy("createdAt", Query.Direction.ASCENDING)
-                .limit(limit)
+                .limit(limit * 2) // Lấy nhiều hơn để filter
                 .get()
                 .continueWith(task -> {
                     if (task.isSuccessful()) {
                         QuerySnapshot snapshot = task.getResult();
-                        List<Comment> comments = new ArrayList<>();
+                        List<Comment> allComments = new ArrayList<>();
+                        List<Comment> topLevelComments = new ArrayList<>();
                         List<String> commentIds = new ArrayList<>();
                         
                         if (snapshot != null) {
                             for (QueryDocumentSnapshot document : snapshot) {
                                 Comment comment = Comment.fromDocument(document);
-                                comments.add(comment);
-                                commentIds.add(comment.getCommentId());
+                                allComments.add(comment);
+                                
+                                // Filter: chỉ lấy top-level comments (parentCommentId là null hoặc empty)
+                                String parentId = comment.getParentCommentId();
+                                if (parentId == null || parentId.isEmpty()) {
+                                    topLevelComments.add(comment);
+                                    commentIds.add(comment.getCommentId());
+                                }
+                                
+                                // Đủ số lượng rồi thì dừng
+                                if (topLevelComments.size() >= limit) {
+                                    break;
+                                }
+                            }
+                            
+                            // Giới hạn số lượng
+                            if (topLevelComments.size() > limit) {
+                                topLevelComments = topLevelComments.subList(0, limit);
+                                commentIds.clear();
+                                for (Comment comment : topLevelComments) {
+                                    commentIds.add(comment.getCommentId());
+                                }
                             }
                             
                             // Check which comments are liked by current user
                             String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
                             if (!commentIds.isEmpty() && currentUserId != null) {
-                                checkLikedComments(comments, commentIds, currentUserId);
+                                return checkLikedCommentsTask(topLevelComments, commentIds, currentUserId);
                             }
                         }
                         
-                        return comments;
+                        return Tasks.forResult(topLevelComments);
                     } else {
                         Log.e(TAG, "Error getting post comments", task.getException());
                         throw task.getException();
                     }
                 });
+    }
+    
+    /**
+     * Check liked comments and return Task with updated comments
+     */
+    private Task<List<Comment>> checkLikedCommentsTask(List<Comment> comments, List<String> commentIds, String currentUserId) {
+        if (commentIds == null || commentIds.isEmpty() || currentUserId == null) {
+            return Tasks.forResult(comments);
+        }
+        
+        // Firestore whereIn chỉ hỗ trợ tối đa 10 items
+        final int BATCH_SIZE = 10;
+        List<Task<QuerySnapshot>> tasks = new ArrayList<>();
+        
+        for (int i = 0; i < commentIds.size(); i += BATCH_SIZE) {
+            int end = Math.min(i + BATCH_SIZE, commentIds.size());
+            List<String> batch = commentIds.subList(i, end);
+            
+            Task<QuerySnapshot> batchTask = firestore.collection(COLLECTION_COMMENT_LIKES)
+                    .whereEqualTo("userId", currentUserId)
+                    .whereIn("commentId", batch)
+                    .get();
+            
+            tasks.add(batchTask);
+        }
+        
+        if (tasks.isEmpty()) {
+            return Tasks.forResult(comments);
+        }
+        
+        return Tasks.whenAllSuccess(tasks).continueWith(allTasks -> {
+            List<String> likedCommentIds = new ArrayList<>();
+            
+            if (allTasks.isSuccessful() && allTasks.getResult() != null) {
+                for (Object obj : allTasks.getResult()) {
+                    if (obj instanceof QuerySnapshot) {
+                        QuerySnapshot snapshot = (QuerySnapshot) obj;
+                        for (QueryDocumentSnapshot document : snapshot) {
+                            String commentId = document.getString("commentId");
+                            if (commentId != null) {
+                                likedCommentIds.add(commentId);
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Mark comments as liked
+            for (Comment comment : comments) {
+                if (likedCommentIds.contains(comment.getCommentId())) {
+                    comment.setLiked(true);
+                }
+            }
+            
+            return comments;
+        });
     }
     
     /**
