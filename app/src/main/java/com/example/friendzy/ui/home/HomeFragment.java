@@ -39,7 +39,9 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
     private boolean isLoading = false;
     private boolean isLastPage = false;
     private Timestamp lastPostTime;
+    private boolean hasSwitchedToSuggested = false; // Track if we've switched to suggested posts
     private static final int POSTS_PER_PAGE = 10;
+    private boolean hasLoadedOnce = false; // Track if posts have been loaded at least once
     
     @Nullable
     @Override
@@ -55,6 +57,18 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
         loadPosts();
         
         return view;
+    }
+    
+    @Override
+    public void onResume() {
+        super.onResume();
+        // Refresh feed when returning to this fragment (e.g., after unfollowing a user)
+        // Only refresh if we've already loaded posts at least once
+        if (hasLoadedOnce && !isLoading) {
+            Log.d(TAG, "Fragment resumed - refreshing feed to update after follow/unfollow changes");
+            // Refresh to update feed after follow/unfollow actions
+            refreshPosts();
+        }
     }
     
     private void initViews(View view) {
@@ -116,6 +130,7 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
                     
                     if (task.isSuccessful() && task.getResult() != null) {
                         List<Post> newPosts = task.getResult();
+                        hasLoadedOnce = true; // Mark that posts have been loaded
                         if (newPosts.isEmpty()) {
                             // No posts - show empty state
                             showEmptyState();
@@ -172,25 +187,98 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
     }
     
     private void loadMorePosts() {
-        if (isLoading || isLastPage || lastPostTime == null) return;
+        if (isLoading || isLastPage) return;
+        
+        // Nếu chưa switched và không có lastPostTime, không thể load more
+        if (!hasSwitchedToSuggested && lastPostTime == null) {
+            Log.w(TAG, "Cannot load more: not switched and lastPostTime is null");
+            return;
+        }
         
         isLoading = true;
         
-        postRepository.getMoreFeedPosts(lastPostTime, POSTS_PER_PAGE)
+        Log.d(TAG, "loadMorePosts() called - hasSwitchedToSuggested: " + hasSwitchedToSuggested + 
+                ", lastPostTime: " + (lastPostTime != null ? lastPostTime.toString() : "null"));
+        
+        postRepository.getMoreFeedPosts(lastPostTime, POSTS_PER_PAGE, hasSwitchedToSuggested)
                 .addOnCompleteListener(task -> {
                     isLoading = false;
                     
-                    if (task.isSuccessful() && task.getResult() != null) {
-                        List<Post> newPosts = task.getResult();
-                        if (!newPosts.isEmpty()) {
-                            posts.addAll(newPosts);
-                            postAdapter.addPosts(newPosts);
-                            
-                            // Update last post time
-                            lastPostTime = newPosts.get(newPosts.size() - 1).getCreatedAt();
-                            isLastPage = newPosts.size() < POSTS_PER_PAGE;
-                        } else {
+                    if (!task.isSuccessful()) {
+                        Exception e = task.getException();
+                        Log.e(TAG, "Error loading more posts: " + (e != null ? e.getMessage() : "unknown"), e);
+                        return;
+                    }
+                    
+                    List<Post> newPosts = task.getResult();
+                    if (newPosts == null) {
+                        newPosts = new ArrayList<>();
+                    }
+                    
+                    if (!newPosts.isEmpty()) {
+                        Log.d(TAG, "✓ Loaded " + newPosts.size() + " more posts (hasSwitchedToSuggested: " + hasSwitchedToSuggested + ")");
+                        
+                        // Nếu nhận được posts và chưa switched, có thể đã chuyển sang suggested
+                        // (Repository tự động switch khi không còn posts từ following)
+                        // Để detect, ta kiểm tra xem các posts này có từ users không follow không
+                        // Nhưng cách đơn giản hơn: nếu số posts < limit và chưa switched, mark as switched
+                        if (!hasSwitchedToSuggested && newPosts.size() < POSTS_PER_PAGE) {
+                            Log.d(TAG, "→ Switching to suggested posts mode (received " + newPosts.size() + " posts, less than limit)");
+                            hasSwitchedToSuggested = true;
+                        }
+                        
+                        posts.addAll(newPosts);
+                        postAdapter.addPosts(newPosts);
+                        
+                        // Update last post time
+                        lastPostTime = newPosts.get(newPosts.size() - 1).getCreatedAt();
+                        
+                        // Set isLastPage nếu số posts ít hơn limit
+                        isLastPage = newPosts.size() < POSTS_PER_PAGE;
+                        Log.d(TAG, "Updated: lastPostTime = " + (lastPostTime != null ? lastPostTime.toString() : "null") + 
+                                ", isLastPage = " + isLastPage);
+                    } else {
+                        // Empty result
+                        if (hasSwitchedToSuggested) {
+                            Log.d(TAG, "✗ No more suggested posts - all posts loaded");
                             isLastPage = true;
+                        } else {
+                            // Chưa switched nhưng không có posts từ following
+                            // Repository đã tự động thử load suggested, nhưng vẫn empty
+                            // Có thể là: không có suggested posts, hoặc đã hết tất cả
+                            Log.d(TAG, "✗ No posts from following. Switching to suggested mode and retrying...");
+                            hasSwitchedToSuggested = true;
+                            lastPostTime = null; // Reset để load suggested từ đầu
+                            
+                            // Retry với suggested mode ngay
+                            isLoading = true;
+                            postRepository.getMoreFeedPosts(null, POSTS_PER_PAGE, true)
+                                    .addOnCompleteListener(retryTask -> {
+                                        isLoading = false;
+                                        
+                                        if (!retryTask.isSuccessful()) {
+                                            Exception e = retryTask.getException();
+                                            Log.e(TAG, "Error loading suggested posts: " + (e != null ? e.getMessage() : "unknown"), e);
+                                            isLastPage = true;
+                                            return;
+                                        }
+                                        
+                                        List<Post> retryPosts = retryTask.getResult();
+                                        if (retryPosts == null) {
+                                            retryPosts = new ArrayList<>();
+                                        }
+                                        
+                                        if (!retryPosts.isEmpty()) {
+                                            Log.d(TAG, "✓ Successfully loaded " + retryPosts.size() + " suggested posts");
+                                            posts.addAll(retryPosts);
+                                            postAdapter.addPosts(retryPosts);
+                                            lastPostTime = retryPosts.get(retryPosts.size() - 1).getCreatedAt();
+                                            isLastPage = retryPosts.size() < POSTS_PER_PAGE;
+                                        } else {
+                                            Log.d(TAG, "✗ No suggested posts available in database");
+                                            isLastPage = true;
+                                        }
+                                    });
                         }
                     }
                 });
@@ -201,6 +289,7 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
         postAdapter.updatePosts(posts);
         isLastPage = false;
         lastPostTime = null;
+        hasSwitchedToSuggested = false; // Reset flag when refreshing
         loadPosts();
     }
     

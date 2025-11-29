@@ -113,15 +113,16 @@
 
 ### Bước 3.3: Tương Tác với Bài Viết
 
-- [ ] Like/Unlike bài viết
-- [ ] Hiển thị số lượng likes
+- [x] Like/Unlike bài viết - Đã implement trong HomeFragment với optimistic update và realtime sync. Đã sửa bug check liked posts khi reload (đặc biệt là posts của chính user).
+- [x] Hiển thị số lượng likes - Đã hiển thị trong PostAdapter với format "X likes"
 - [ ] Comment bài viết:
-  - Tạo màn hình comment
-  - Hiển thị danh sách comments
-  - Reply comment
-- [ ] Share bài viết
-- [ ] Bookmark/Save posts
-- [ ] Xem chi tiết bài viết
+  - [x] Tạo Comment model và CommentRepository - Đã có đầy đủ methods: getPostComments, getCommentReplies, addComment, deleteComment, likeComment, unlikeComment
+  - [ ] Tạo màn hình comment (CommentActivity) - Chưa có UI, cần tạo Activity + Adapter + Layout
+  - [ ] Hiển thị danh sách comments - Chưa có
+  - [ ] Reply comment - Repository đã hỗ trợ, chưa có UI
+- [x] Share bài viết - Đã implement với Android Share Intent, tự động update shareCount trong Firestore
+- [x] Bookmark/Save posts - Đã implement savePost/unsavePost methods trong PostRepository. Đã tích hợp vào HomeFragment với optimistic update. Đã thêm isSaved vào Post model. Đã có SavedPostsFragment để xem saved posts.
+- [ ] Xem chi tiết bài viết - Chưa có PostDetailActivity riêng (hiện đang dùng feed list view)
 
 ### Bước 3.4: Edit & Delete Post
 

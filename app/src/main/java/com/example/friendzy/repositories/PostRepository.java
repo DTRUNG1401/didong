@@ -17,6 +17,7 @@ import com.google.firebase.storage.OnProgressListener;
 import com.google.firebase.storage.StorageReference;
 import com.google.firebase.storage.UploadTask;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,8 +50,8 @@ public class PostRepository {
     }
     
     /**
-     * Lấy danh sách posts từ những người user đang follow
-     * Sắp xếp theo thời gian mới nhất
+     * Lấy danh sách posts - hiển thị tất cả posts nhưng ưu tiên posts từ followed users
+     * Sắp xếp theo thời gian mới nhất, với posts từ followed users được ưu tiên
      */
     public Task<List<Post>> getFeedPosts(int limit) {
         String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
@@ -70,22 +71,145 @@ public class PostRepository {
                     
                     List<com.example.friendzy.models.User> followingUsers = followingTask.getResult();
                     
-                    // Nếu không follow ai, chỉ lấy posts của chính mình
-                    if (followingUsers == null || followingUsers.isEmpty()) {
-                        List<String> userIds = new ArrayList<>();
-                        userIds.add(currentUserId);
-                        return getPostsFromUsers(userIds, limit, currentUserId);
+                    // Tạo danh sách userIds của followed users (bao gồm current user)
+                    List<String> followedUserIds = new ArrayList<>();
+                    followedUserIds.add(currentUserId); // Luôn bao gồm chính mình
+                    if (followingUsers != null && !followingUsers.isEmpty()) {
+                        for (com.example.friendzy.models.User user : followingUsers) {
+                            followedUserIds.add(user.getUserId());
+                        }
                     }
                     
-                    // Thêm current user vào danh sách để hiển thị posts của chính mình
-                    List<String> userIds = new ArrayList<>();
-                    userIds.add(currentUserId);
-                    for (com.example.friendzy.models.User user : followingUsers) {
-                        userIds.add(user.getUserId());
-                    }
-                    
-                    return getPostsFromUsers(userIds, limit, currentUserId);
+                    // Lấy posts từ tất cả users, nhưng ưu tiên posts từ followed users
+                    return getAllFeedPostsWithPriority(limit, currentUserId, followedUserIds);
                 });
+    }
+    
+    /**
+     * Lấy tất cả posts với ưu tiên posts từ followed users
+     */
+    private Task<List<Post>> getAllFeedPostsWithPriority(int limit, String currentUserId, List<String> followedUserIds) {
+        // Lấy nhiều posts hơn để đảm bảo có đủ sau khi filter và sắp xếp
+        int fetchLimit = limit * 3; // Lấy 3x để có đủ posts sau khi ưu tiên
+        
+        return firestore.collection(COLLECTION_POSTS)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(fetchLimit)
+                .get()
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        Log.e(TAG, "Error getting all feed posts", task.getException());
+                        throw task.getException();
+                    }
+                    
+                    QuerySnapshot snapshot = task.getResult();
+                    List<Post> allPosts = new ArrayList<>();
+                    List<String> postIds = new ArrayList<>();
+                    
+                    // Phân loại posts: followed users vs others
+                    List<Post> followedPosts = new ArrayList<>();
+                    List<Post> otherPosts = new ArrayList<>();
+                    
+                    for (QueryDocumentSnapshot document : snapshot) {
+                        Post post = Post.fromDocument(document);
+                        if (post.getUserId() != null) {
+                            if (followedUserIds.contains(post.getUserId())) {
+                                followedPosts.add(post);
+                            } else {
+                                otherPosts.add(post);
+                            }
+                            postIds.add(post.getPostId());
+                        }
+                    }
+                    
+                    Log.d(TAG, "Found " + followedPosts.size() + " posts from followed users and " + 
+                            otherPosts.size() + " posts from other users");
+                    
+                    // Sắp xếp mỗi danh sách theo thời gian
+                    Collections.sort(followedPosts, (p1, p2) -> {
+                        if (p1.getCreatedAt() == null || p2.getCreatedAt() == null) return 0;
+                        return p2.getCreatedAt().compareTo(p1.getCreatedAt());
+                    });
+                    
+                    Collections.sort(otherPosts, (p1, p2) -> {
+                        if (p1.getCreatedAt() == null || p2.getCreatedAt() == null) return 0;
+                        return p2.getCreatedAt().compareTo(p1.getCreatedAt());
+                    });
+                    
+                    // Merge: ưu tiên posts từ followed users, sau đó posts từ others
+                    // Sử dụng merge algorithm để đảm bảo thứ tự thời gian nhưng ưu tiên followed
+                    allPosts = mergePostsWithPriority(followedPosts, otherPosts, limit);
+                    
+                    // Update postIds
+                    postIds.clear();
+                    for (Post post : allPosts) {
+                        postIds.add(post.getPostId());
+                    }
+                    
+                    // Check which posts are liked by current user
+                    if (!postIds.isEmpty() && currentUserId != null) {
+                        return checkLikedPosts(allPosts, postIds, currentUserId);
+                    }
+                    
+                    return Tasks.forResult(allPosts);
+                });
+    }
+    
+    /**
+     * Merge posts với ưu tiên: posts từ followed users được ưu tiên khi thời gian gần nhau
+     * Cách đơn giản: Merge theo thứ tự thời gian, nhưng thêm priority boost cho followed posts
+     */
+    private List<Post> mergePostsWithPriority(List<Post> followedPosts, List<Post> otherPosts, int limit) {
+        // Merge tất cả posts lại
+        List<Post> allPosts = new ArrayList<>();
+        allPosts.addAll(followedPosts);
+        allPosts.addAll(otherPosts);
+        
+        // Tạo một Set để check nhanh xem post có phải từ followed users không
+        java.util.Set<String> followedPostIds = new java.util.HashSet<>();
+        for (Post post : followedPosts) {
+            if (post.getPostId() != null) {
+                followedPostIds.add(post.getPostId());
+            }
+        }
+        
+        // Sắp xếp với priority: posts từ followed users có "boost" thời gian
+        // Điều này làm cho posts từ followed users xuất hiện trước nếu thời gian gần nhau
+        final long PRIORITY_BOOST_SECONDS = 3600; // 1 giờ boost cho followed posts
+        
+        Collections.sort(allPosts, (p1, p2) -> {
+            Timestamp time1 = p1.getCreatedAt();
+            Timestamp time2 = p2.getCreatedAt();
+            
+            if (time1 == null && time2 == null) return 0;
+            if (time1 == null) return 1; // p1 không có thời gian, xếp sau
+            if (time2 == null) return -1; // p2 không có thời gian, xếp sau
+            
+            // Kiểm tra xem post có phải từ followed users không
+            boolean p1IsFollowed = p1.getPostId() != null && followedPostIds.contains(p1.getPostId());
+            boolean p2IsFollowed = p2.getPostId() != null && followedPostIds.contains(p2.getPostId());
+            
+            // Tính toán "adjusted time" với priority boost
+            long time1Seconds = time1.getSeconds();
+            long time2Seconds = time2.getSeconds();
+            
+            // Thêm boost cho followed posts để chúng được ưu tiên khi thời gian gần nhau
+            if (p1IsFollowed && !p2IsFollowed) {
+                time1Seconds += PRIORITY_BOOST_SECONDS;
+            } else if (!p1IsFollowed && p2IsFollowed) {
+                time2Seconds += PRIORITY_BOOST_SECONDS;
+            }
+            
+            // So sánh theo adjusted time (descending - mới nhất trước)
+            return Long.compare(time2Seconds, time1Seconds);
+        });
+        
+        // Giới hạn số lượng
+        if (allPosts.size() > limit) {
+            allPosts = allPosts.subList(0, limit);
+        }
+        
+        return allPosts;
     }
     
     /**
@@ -168,7 +292,7 @@ public class PostRepository {
                     }
                     
                     // Sắp xếp lại theo thời gian (vì queries từ nhiều batch)
-                    allPosts.sort((p1, p2) -> {
+                    Collections.sort(allPosts, (p1, p2) -> {
                         if (p1.getCreatedAt() == null || p2.getCreatedAt() == null) {
                             return 0;
                         }
@@ -195,12 +319,20 @@ public class PostRepository {
     }
     
     /**
-     * Lấy thêm posts (pagination) - chỉ từ following users
+     * Lấy thêm posts (pagination) - lấy tất cả posts nhưng ưu tiên posts từ followed users
+     * @param lastPostTime Thời gian của post cuối cùng
+     * @param limit Số lượng posts cần lấy
+     * @param forceSuggested Tham số này không còn được sử dụng, giữ lại để tương thích
      */
-    public Task<List<Post>> getMoreFeedPosts(Timestamp lastPostTime, int limit) {
+    public Task<List<Post>> getMoreFeedPosts(Timestamp lastPostTime, int limit, boolean forceSuggested) {
         String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
         if (currentUserId == null) {
             return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        if (lastPostTime == null) {
+            // Nếu không có lastPostTime, load từ đầu
+            return getFeedPosts(limit);
         }
         
         // Lấy danh sách following users
@@ -215,21 +347,147 @@ public class PostRepository {
                     
                     List<com.example.friendzy.models.User> followingUsers = followingTask.getResult();
                     
-                    // Nếu không follow ai, chỉ lấy posts của chính mình
-                    if (followingUsers == null || followingUsers.isEmpty()) {
-                        List<String> userIds = new ArrayList<>();
-                        userIds.add(currentUserId);
-                        return getMorePostsFromUsers(userIds, lastPostTime, limit, currentUserId);
+                    // Tạo danh sách userIds của followed users (bao gồm current user)
+                    List<String> followedUserIds = new ArrayList<>();
+                    followedUserIds.add(currentUserId);
+                    if (followingUsers != null && !followingUsers.isEmpty()) {
+                        for (com.example.friendzy.models.User user : followingUsers) {
+                            followedUserIds.add(user.getUserId());
+                        }
                     }
                     
-                    // Thêm current user vào danh sách
-                    List<String> userIds = new ArrayList<>();
-                    userIds.add(currentUserId);
-                    for (com.example.friendzy.models.User user : followingUsers) {
-                        userIds.add(user.getUserId());
+                    // Lấy tất cả posts sau lastPostTime với ưu tiên posts từ followed users
+                    return getMoreFeedPostsWithPriority(lastPostTime, limit, currentUserId, followedUserIds);
+                });
+    }
+    
+    /**
+     * Lấy thêm posts với ưu tiên posts từ followed users
+     */
+    private Task<List<Post>> getMoreFeedPostsWithPriority(Timestamp lastPostTime, int limit, String currentUserId, List<String> followedUserIds) {
+        // Lấy nhiều posts hơn để đảm bảo có đủ sau khi filter và sắp xếp
+        int fetchLimit = limit * 3;
+        
+        return firestore.collection(COLLECTION_POSTS)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .startAfter(lastPostTime)
+                .limit(fetchLimit)
+                .get()
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        Log.e(TAG, "Error getting more feed posts", task.getException());
+                        throw task.getException();
                     }
                     
-                    return getMorePostsFromUsers(userIds, lastPostTime, limit, currentUserId);
+                    QuerySnapshot snapshot = task.getResult();
+                    List<Post> allPosts = new ArrayList<>();
+                    List<String> postIds = new ArrayList<>();
+                    
+                    // Phân loại posts: followed users vs others
+                    List<Post> followedPosts = new ArrayList<>();
+                    List<Post> otherPosts = new ArrayList<>();
+                    
+                    for (QueryDocumentSnapshot document : snapshot) {
+                        Post post = Post.fromDocument(document);
+                        if (post.getUserId() != null) {
+                            if (followedUserIds.contains(post.getUserId())) {
+                                followedPosts.add(post);
+                            } else {
+                                otherPosts.add(post);
+                            }
+                            postIds.add(post.getPostId());
+                        }
+                    }
+                    
+                    Log.d(TAG, "Found " + followedPosts.size() + " more posts from followed users and " + 
+                            otherPosts.size() + " more posts from other users");
+                    
+                    // Sắp xếp mỗi danh sách theo thời gian
+                    Collections.sort(followedPosts, (p1, p2) -> {
+                        if (p1.getCreatedAt() == null || p2.getCreatedAt() == null) return 0;
+                        return p2.getCreatedAt().compareTo(p1.getCreatedAt());
+                    });
+                    
+                    Collections.sort(otherPosts, (p1, p2) -> {
+                        if (p1.getCreatedAt() == null || p2.getCreatedAt() == null) return 0;
+                        return p2.getCreatedAt().compareTo(p1.getCreatedAt());
+                    });
+                    
+                    // Merge với priority
+                    List<Post> mergedPosts = mergePostsWithPriority(followedPosts, otherPosts, limit);
+                    
+                    // Update postIds
+                    postIds.clear();
+                    for (Post post : mergedPosts) {
+                        postIds.add(post.getPostId());
+                    }
+                    
+                    // Check which posts are liked by current user
+                    if (!postIds.isEmpty() && currentUserId != null) {
+                        return checkLikedPosts(mergedPosts, postIds, currentUserId);
+                    }
+                    
+                    return Tasks.forResult(mergedPosts);
+                });
+    }
+    
+    /**
+     * Lấy suggested posts từ users khác (không follow và không phải chính mình)
+     */
+    public Task<List<Post>> getSuggestedPosts(Timestamp lastPostTime, int limit, String currentUserId, List<String> excludeUserIds) {
+        // Lấy tất cả posts, loại trừ posts từ excludeUserIds
+        Query query = firestore.collection(COLLECTION_POSTS)
+                .orderBy("createdAt", Query.Direction.DESCENDING);
+        
+        // Nếu có lastPostTime, dùng startAfter, nếu không thì lấy từ đầu
+        if (lastPostTime != null) {
+            query = query.startAfter(lastPostTime);
+        }
+        
+        // Lấy nhiều hơn để filter (vì có thể nhiều posts từ excludeUserIds)
+        // Tăng lên 5x để đảm bảo có đủ posts sau khi filter (có thể tất cả posts đều từ excludeUserIds)
+        int fetchLimit = Math.max(limit * 5, 50); // Lấy ít nhất 50 posts để filter
+        
+        return query.limit(fetchLimit)
+                .get()
+                .continueWithTask(task -> {
+                    if (task.isSuccessful()) {
+                        QuerySnapshot snapshot = task.getResult();
+                        List<Post> suggestedPosts = new ArrayList<>();
+                        List<String> postIds = new ArrayList<>();
+                        
+                        // Filter posts - chỉ lấy posts từ users không trong excludeUserIds
+                        for (QueryDocumentSnapshot document : snapshot) {
+                            Post post = Post.fromDocument(document);
+                            if (post.getUserId() != null && !excludeUserIds.contains(post.getUserId())) {
+                                suggestedPosts.add(post);
+                                postIds.add(post.getPostId());
+                            }
+                        }
+                        
+                        Log.d(TAG, "Filtered suggested posts: " + suggestedPosts.size() + " out of " + 
+                                (snapshot != null ? snapshot.size() : 0) + " total posts (excluded " + 
+                                excludeUserIds.size() + " users)");
+                        
+                        // Giới hạn số lượng
+                        if (suggestedPosts.size() > limit) {
+                            suggestedPosts = suggestedPosts.subList(0, limit);
+                            postIds.clear();
+                            for (Post post : suggestedPosts) {
+                                postIds.add(post.getPostId());
+                            }
+                        }
+                        
+                        // Check which posts are liked by current user
+                        if (!postIds.isEmpty() && currentUserId != null) {
+                            return checkLikedPosts(suggestedPosts, postIds, currentUserId);
+                        }
+                        
+                        return Tasks.forResult(suggestedPosts);
+                    } else {
+                        Log.e(TAG, "Error getting suggested posts", task.getException());
+                        throw task.getException();
+                    }
                 });
     }
     
@@ -312,7 +570,7 @@ public class PostRepository {
                     }
                     
                     // Sắp xếp lại theo thời gian
-                    allPosts.sort((p1, p2) -> {
+                    Collections.sort(allPosts, (p1, p2) -> {
                         if (p1.getCreatedAt() == null || p2.getCreatedAt() == null) {
                             return 0;
                         }
@@ -670,7 +928,7 @@ public class PostRepository {
                             }
                             
                             // Sort by original order from savedPosts query
-                            posts.sort((p1, p2) -> {
+                            Collections.sort(posts, (p1, p2) -> {
                                 Integer order1 = orderMap.get(p1.getPostId());
                                 Integer order2 = orderMap.get(p2.getPostId());
                                 if (order1 == null || order2 == null) {
