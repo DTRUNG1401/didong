@@ -96,7 +96,7 @@ public class PostRepository {
                 .orderBy("createdAt", Query.Direction.DESCENDING)
                 .limit(limit)
                 .get()
-                .continueWith(task -> {
+                .continueWithTask(task -> {
                     if (task.isSuccessful()) {
                         QuerySnapshot snapshot = task.getResult();
                         List<Post> posts = new ArrayList<>();
@@ -110,10 +110,10 @@ public class PostRepository {
                         
                         // Check which posts are liked by current user
                         if (!postIds.isEmpty() && currentUserId != null) {
-                            checkLikedPosts(posts, postIds, currentUserId);
+                            return checkLikedPosts(posts, postIds, currentUserId);
                         }
                         
-                        return posts;
+                        return Tasks.forResult(posts);
                     } else {
                         Log.e(TAG, "Error getting feed posts fallback", task.getException());
                         throw task.getException();
@@ -150,7 +150,7 @@ public class PostRepository {
         
         // Đợi tất cả queries hoàn thành và merge kết quả
         return Tasks.whenAllSuccess(tasks)
-                .continueWith(allTasks -> {
+                .continueWithTask(allTasks -> {
                     List<Post> allPosts = new ArrayList<>();
                     List<String> postIds = new ArrayList<>();
                     
@@ -187,10 +187,10 @@ public class PostRepository {
                     
                     // Check which posts are liked by current user
                     if (!postIds.isEmpty() && currentUserId != null) {
-                        checkLikedPosts(allPosts, postIds, currentUserId);
+                        return checkLikedPosts(allPosts, postIds, currentUserId);
                     }
                     
-                    return allPosts;
+                    return Tasks.forResult(allPosts);
                 });
     }
     
@@ -242,7 +242,7 @@ public class PostRepository {
                 .startAfter(lastPostTime)
                 .limit(limit)
                 .get()
-                .continueWith(task -> {
+                .continueWithTask(task -> {
                     if (task.isSuccessful()) {
                         QuerySnapshot snapshot = task.getResult();
                         List<Post> posts = new ArrayList<>();
@@ -254,11 +254,12 @@ public class PostRepository {
                             postIds.add(post.getPostId());
                         }
                         
+                        // Check which posts are liked by current user
                         if (!postIds.isEmpty() && currentUserId != null) {
-                            checkLikedPosts(posts, postIds, currentUserId);
+                            return checkLikedPosts(posts, postIds, currentUserId);
                         }
                         
-                        return posts;
+                        return Tasks.forResult(posts);
                     } else {
                         Log.e(TAG, "Error getting more feed posts fallback", task.getException());
                         throw task.getException();
@@ -293,7 +294,7 @@ public class PostRepository {
         }
         
         return Tasks.whenAllSuccess(tasks)
-                .continueWith(allTasks -> {
+                .continueWithTask(allTasks -> {
                     List<Post> allPosts = new ArrayList<>();
                     List<String> postIds = new ArrayList<>();
                     
@@ -327,11 +328,12 @@ public class PostRepository {
                         }
                     }
                     
+                    // Check which posts are liked by current user
                     if (!postIds.isEmpty() && currentUserId != null) {
-                        checkLikedPosts(allPosts, postIds, currentUserId);
+                        return checkLikedPosts(allPosts, postIds, currentUserId);
                     }
                     
-                    return allPosts;
+                    return Tasks.forResult(allPosts);
                 });
     }
     
@@ -339,19 +341,31 @@ public class PostRepository {
      * Lấy posts của một user cụ thể
      */
     public Task<List<Post>> getUserPosts(String userId, int limit) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        
         return firestore.collection(COLLECTION_POSTS)
                 .whereEqualTo("userId", userId)
                 .orderBy("createdAt", Query.Direction.DESCENDING)
                 .limit(limit)
                 .get()
-                .continueWith(task -> {
+                .continueWithTask(task -> {
                     if (task.isSuccessful()) {
                         QuerySnapshot snapshot = task.getResult();
                         List<Post> posts = new ArrayList<>();
+                        List<String> postIds = new ArrayList<>();
+                        
                         for (QueryDocumentSnapshot document : snapshot) {
-                            posts.add(Post.fromDocument(document));
+                            Post post = Post.fromDocument(document);
+                            posts.add(post);
+                            postIds.add(post.getPostId());
                         }
-                        return posts;
+                        
+                        // Check which posts are liked by current user
+                        if (!postIds.isEmpty() && currentUserId != null) {
+                            return checkLikedPosts(posts, postIds, currentUserId);
+                        }
+                        
+                        return Tasks.forResult(posts);
                     } else {
                         Log.e(TAG, "Error getting user posts", task.getException());
                         throw task.getException();
@@ -361,31 +375,60 @@ public class PostRepository {
     
     /**
      * Kiểm tra posts nào đã được like bởi current user
+     * Returns Task để có thể chờ kết quả trước khi return posts
      */
-    private void checkLikedPosts(List<Post> posts, List<String> postIds, String currentUserId) {
+    private Task<List<Post>> checkLikedPosts(List<Post> posts, List<String> postIds, String currentUserId) {
+        if (postIds == null || postIds.isEmpty() || currentUserId == null) {
+            return Tasks.forResult(posts);
+        }
+        
         // Query likes for all posts at once
-        firestore.collection(COLLECTION_LIKES)
-                .whereEqualTo("userId", currentUserId)
-                .whereIn("postId", postIds)
-                .get()
-                .addOnCompleteListener(task -> {
-                    if (task.isSuccessful()) {
-                        List<String> likedPostIds = new ArrayList<>();
-                        for (QueryDocumentSnapshot document : task.getResult()) {
+        // Firestore whereIn chỉ hỗ trợ tối đa 10 items, nên cần chia batch
+        final int BATCH_SIZE = 10;
+        List<Task<QuerySnapshot>> tasks = new ArrayList<>();
+        
+        for (int i = 0; i < postIds.size(); i += BATCH_SIZE) {
+            int end = Math.min(i + BATCH_SIZE, postIds.size());
+            List<String> batch = postIds.subList(i, end);
+            
+            Task<QuerySnapshot> batchTask = firestore.collection(COLLECTION_LIKES)
+                    .whereEqualTo("userId", currentUserId)
+                    .whereIn("postId", batch)
+                    .get();
+            
+            tasks.add(batchTask);
+        }
+        
+        if (tasks.isEmpty()) {
+            return Tasks.forResult(posts);
+        }
+        
+        return Tasks.whenAllSuccess(tasks).continueWith(allTasks -> {
+            List<String> likedPostIds = new ArrayList<>();
+            
+            if (allTasks.isSuccessful() && allTasks.getResult() != null) {
+                for (Object obj : allTasks.getResult()) {
+                    if (obj instanceof QuerySnapshot) {
+                        QuerySnapshot snapshot = (QuerySnapshot) obj;
+                        for (QueryDocumentSnapshot document : snapshot) {
                             String postId = document.getString("postId");
                             if (postId != null) {
                                 likedPostIds.add(postId);
                             }
                         }
-                        
-                        // Mark posts as liked
-                        for (Post post : posts) {
-                            if (likedPostIds.contains(post.getPostId())) {
-                                post.setLiked(true);
-                            }
-                        }
                     }
-                });
+                }
+            }
+            
+            // Mark posts as liked
+            for (Post post : posts) {
+                if (likedPostIds.contains(post.getPostId())) {
+                    post.setLiked(true);
+                }
+            }
+            
+            return posts;
+        });
     }
     
     /**
@@ -639,6 +682,87 @@ public class PostRepository {
                         
                         return posts;
                     });
+                });
+    }
+    
+    /**
+     * Save một post (bookmark)
+     */
+    public Task<Void> savePost(String postId) {
+        String userId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (userId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        Map<String, Object> savedPostData = new HashMap<>();
+        savedPostData.put("userId", userId);
+        savedPostData.put("postId", postId);
+        savedPostData.put("createdAt", com.google.firebase.Timestamp.now());
+        
+        String savedPostDocId = userId + "_" + postId;
+        return firestore.collection(COLLECTION_SAVED_POSTS)
+                .document(savedPostDocId)
+                .set(savedPostData);
+    }
+    
+    /**
+     * Unsave một post (remove bookmark)
+     */
+    public Task<Void> unsavePost(String postId) {
+        String userId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (userId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        String savedPostDocId = userId + "_" + postId;
+        return firestore.collection(COLLECTION_SAVED_POSTS)
+                .document(savedPostDocId)
+                .delete();
+    }
+    
+    /**
+     * Kiểm tra xem post đã được save chưa
+     */
+    public Task<Boolean> isPostSaved(String postId) {
+        String userId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (userId == null) {
+            return Tasks.forResult(false);
+        }
+        
+        String savedPostDocId = userId + "_" + postId;
+        return firestore.collection(COLLECTION_SAVED_POSTS)
+                .document(savedPostDocId)
+                .get()
+                .continueWith(task -> {
+                    if (task.isSuccessful() && task.getResult() != null) {
+                        return task.getResult().exists();
+                    }
+                    return false;
+                });
+    }
+    
+    /**
+     * Lấy danh sách post IDs đã được save bởi current user
+     */
+    public Task<List<String>> getSavedPostIds(String userId) {
+        return firestore.collection(COLLECTION_SAVED_POSTS)
+                .whereEqualTo("userId", userId)
+                .get()
+                .continueWith(task -> {
+                    if (task.isSuccessful()) {
+                        QuerySnapshot snapshot = task.getResult();
+                        List<String> postIds = new ArrayList<>();
+                        if (snapshot != null) {
+                            for (QueryDocumentSnapshot document : snapshot) {
+                                String postId = document.getString("postId");
+                                if (postId != null) {
+                                    postIds.add(postId);
+                                }
+                            }
+                        }
+                        return postIds;
+                    }
+                    return new ArrayList<>();
                 });
     }
 }

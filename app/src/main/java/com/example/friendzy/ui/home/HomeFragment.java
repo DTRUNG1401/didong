@@ -2,6 +2,7 @@ package com.example.friendzy.ui.home;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,11 +20,13 @@ import com.example.friendzy.adapters.PostAdapter;
 import com.example.friendzy.models.Post;
 import com.example.friendzy.repositories.PostRepository;
 import com.example.friendzy.ui.profile.ProfileActivity;
+import com.google.android.gms.tasks.Task;
 import com.google.firebase.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 
 public class HomeFragment extends Fragment implements PostAdapter.OnPostInteractionListener {
+    private static final String TAG = "HomeFragment";
     
     private RecyclerView rvPosts;
     private SwipeRefreshLayout swipeRefreshLayout;
@@ -228,8 +231,32 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
     // PostAdapter.OnPostInteractionListener implementation
     @Override
     public void onLikeClick(Post post, int position) {
-        // TODO: Implement like/unlike
-        Toast.makeText(getContext(), "Like feature coming soon", Toast.LENGTH_SHORT).show();
+        if (post.getPostId() == null) {
+            return;
+        }
+        
+        boolean currentlyLiked = post.isLiked();
+        
+        // Optimistic update: update UI immediately
+        post.setLiked(!currentlyLiked);
+        post.setLikeCount(currentlyLiked ? post.getLikeCount() - 1 : post.getLikeCount() + 1);
+        postAdapter.updatePost(position, post);
+        
+        // Perform actual like/unlike
+        Task<Void> task = currentlyLiked 
+                ? postRepository.unlikePost(post.getPostId())
+                : postRepository.likePost(post.getPostId());
+        
+        task.addOnSuccessListener(aVoid -> {
+            // Success - UI already updated
+        }).addOnFailureListener(e -> {
+            // Revert optimistic update on failure
+            Log.e(TAG, "Error " + (currentlyLiked ? "unliking" : "liking") + " post", e);
+            post.setLiked(currentlyLiked);
+            post.setLikeCount(currentlyLiked ? post.getLikeCount() + 1 : post.getLikeCount() - 1);
+            postAdapter.updatePost(position, post);
+            Toast.makeText(getContext(), "Failed to " + (currentlyLiked ? "unlike" : "like") + " post", Toast.LENGTH_SHORT).show();
+        });
     }
     
     @Override
@@ -240,14 +267,76 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
     
     @Override
     public void onShareClick(Post post) {
-        // TODO: Implement share
-        Toast.makeText(getContext(), "Share feature coming soon", Toast.LENGTH_SHORT).show();
+        // Share post using Android Share Intent
+        Intent shareIntent = new Intent(Intent.ACTION_SEND);
+        shareIntent.setType("text/plain");
+        
+        String shareText = "";
+        if (post.getCaption() != null && !post.getCaption().isEmpty()) {
+            shareText = post.getCaption();
+        }
+        if (post.hasImages() && post.getImageUrls() != null && !post.getImageUrls().isEmpty()) {
+            shareText += "\n\n" + post.getImageUrls().get(0);
+        }
+        if (post.hasVideo() && post.getVideoUrl() != null && !post.getVideoUrl().isEmpty()) {
+            shareText += "\n\n" + post.getVideoUrl();
+        }
+        
+        shareIntent.putExtra(Intent.EXTRA_TEXT, shareText);
+        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Check out this post from " + post.getUsername());
+        
+        try {
+            startActivity(Intent.createChooser(shareIntent, "Share post"));
+        } catch (Exception e) {
+            Log.e(TAG, "Error sharing post", e);
+            Toast.makeText(getContext(), "Error sharing post", Toast.LENGTH_SHORT).show();
+        }
+        
+        // Update share count (async, don't wait)
+        if (post.getPostId() != null) {
+            postRepository.getFirestore().collection("posts")
+                    .document(post.getPostId())
+                    .update("shareCount", com.google.firebase.firestore.FieldValue.increment(1))
+                    .addOnFailureListener(e -> Log.e(TAG, "Error updating share count", e));
+        }
     }
     
     @Override
     public void onSaveClick(Post post) {
-        // TODO: Implement save
-        Toast.makeText(getContext(), "Save feature coming soon", Toast.LENGTH_SHORT).show();
+        if (post.getPostId() == null) {
+            return;
+        }
+        
+        boolean currentlySaved = post.isSaved();
+        
+        // Optimistic update
+        post.setSaved(!currentlySaved);
+        postAdapter.updatePost(getPostPosition(post), post);
+        
+        // Perform actual save/unsave
+        Task<Void> task = currentlySaved
+                ? postRepository.unsavePost(post.getPostId())
+                : postRepository.savePost(post.getPostId());
+        
+        task.addOnSuccessListener(aVoid -> {
+            String message = currentlySaved ? "Post removed from saved" : "Post saved";
+            Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+        }).addOnFailureListener(e -> {
+            // Revert optimistic update
+            Log.e(TAG, "Error " + (currentlySaved ? "unsaving" : "saving") + " post", e);
+            post.setSaved(currentlySaved);
+            postAdapter.updatePost(getPostPosition(post), post);
+            Toast.makeText(getContext(), "Failed to " + (currentlySaved ? "unsave" : "save") + " post", Toast.LENGTH_SHORT).show();
+        });
+    }
+    
+    private int getPostPosition(Post post) {
+        for (int i = 0; i < posts.size(); i++) {
+            if (posts.get(i).getPostId() != null && posts.get(i).getPostId().equals(post.getPostId())) {
+                return i;
+            }
+        }
+        return -1;
     }
     
     @Override

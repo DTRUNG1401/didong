@@ -189,8 +189,8 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             // Set like button state
             updateLikeButton(post.isLiked());
             
-            // Set bookmark button state (default to false, will be updated when save feature is implemented)
-            updateBookmarkButton(false);
+            // Set bookmark button state
+            updateBookmarkButton(post.isSaved());
             
             // Set click listeners
             btnLike.setOnClickListener(v -> {

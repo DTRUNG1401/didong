@@ -27,6 +27,7 @@ public class Post {
     private Timestamp updatedAt;
     private boolean isEdited;
     private boolean isLiked; // Local state - whether current user liked this post
+    private boolean isSaved; // Local state - whether current user saved this post
     
     // Default constructor for Firestore
     public Post() {
@@ -38,6 +39,7 @@ public class Post {
         this.shareCount = 0;
         this.isEdited = false;
         this.isLiked = false;
+        this.isSaved = false;
     }
     
     // Constructor for creating new post
@@ -55,6 +57,7 @@ public class Post {
         this.shareCount = 0;
         this.isEdited = false;
         this.isLiked = false;
+        this.isSaved = false;
         this.createdAt = Timestamp.now();
         this.updatedAt = Timestamp.now();
     }
@@ -264,6 +267,14 @@ public class Post {
     
     public void setLiked(boolean liked) {
         isLiked = liked;
+    }
+    
+    public boolean isSaved() {
+        return isSaved;
+    }
+    
+    public void setSaved(boolean saved) {
+        this.isSaved = saved;
     }
     
     public boolean hasImages() {
