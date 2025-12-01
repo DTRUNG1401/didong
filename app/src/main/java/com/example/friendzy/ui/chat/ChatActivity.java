@@ -133,12 +133,15 @@ public class ChatActivity extends AppCompatActivity {
     }
     
     private void loadMessages() {
+        Log.d(TAG, "Setting up real-time listener for conversationId: " + conversationId);
+        
         // Setup real-time listener for messages
         messagesListener = messageRepository.listenToMessages(
             conversationId,
             new MessageRepository.OnMessagesUpdateListener() {
                 @Override
                 public void onMessagesUpdated(List<Message> updatedMessages) {
+                    Log.d(TAG, "Messages updated: " + updatedMessages.size() + " messages");
                     progressBar.setVisibility(View.GONE);
                     messages.clear();
                     messages.addAll(updatedMessages);
@@ -160,6 +163,7 @@ public class ChatActivity extends AppCompatActivity {
                 public void onError(String error) {
                     progressBar.setVisibility(View.GONE);
                     Log.e(TAG, "Error loading messages: " + error);
+                    Toast.makeText(ChatActivity.this, "Error: " + error, Toast.LENGTH_SHORT).show();
                 }
             }
         );
@@ -171,24 +175,24 @@ public class ChatActivity extends AppCompatActivity {
             return;
         }
         
+        Log.d(TAG, "Sending message: " + messageText);
+        
         // Disable send button
         btnSend.setEnabled(false);
         
         messageRepository.sendMessage(conversationId, otherUserId, messageText)
                 .addOnSuccessListener(messageId -> {
+                    Log.d(TAG, "Message sent successfully: " + messageId);
                     // Clear input
                     etMessage.setText("");
                     btnSend.setEnabled(false);
                     
-                    // Scroll to bottom
-                    if (!messages.isEmpty()) {
-                        rvMessages.smoothScrollToPosition(messages.size() - 1);
-                    }
+                    // Scroll to bottom (will be triggered by real-time listener)
                 })
                 .addOnFailureListener(e -> {
                     btnSend.setEnabled(true);
                     Log.e(TAG, "Error sending message", e);
-                    Toast.makeText(this, "Failed to send message", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Failed to send message: " + e.getMessage(), Toast.LENGTH_SHORT).show();
                 });
     }
     
