@@ -82,6 +82,19 @@
 
         </FrameLayout>
 
+        <!-- Typing Indicator -->
+        <TextView
+            android:id="@+id/tvTypingIndicator"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_above="@id/inputContainer"
+            android:padding="8dp"
+            android:text="User is typing..."
+            android:textSize="12sp"
+            android:textColor="@color/text_secondary"
+            android:textStyle="italic"
+            android:visibility="gone" />
+
         <!-- Input Container -->
         <LinearLayout
             android:id="@+id/inputContainer"

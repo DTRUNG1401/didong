@@ -36,11 +36,16 @@ public class ChatActivity extends AppCompatActivity {
     private ImageButton btnSend;
     private ProgressBar progressBar;
     private View emptyStateLayout;
+    private TextView tvTypingIndicator;
     
     private MessageRepository messageRepository;
     private MessageAdapter messageAdapter;
     private List<Message> messages;
     private ListenerRegistration messagesListener;
+    private ListenerRegistration conversationListener;
+    
+    private android.os.Handler typingHandler;
+    private Runnable typingRunnable;
     
     private String otherUserId;
     private String otherUsername;
@@ -78,6 +83,9 @@ public class ChatActivity extends AppCompatActivity {
         btnSend = findViewById(R.id.btnSend);
         progressBar = findViewById(R.id.progressBar);
         emptyStateLayout = findViewById(R.id.emptyStateLayout);
+        tvTypingIndicator = findViewById(R.id.tvTypingIndicator);
+        
+        typingHandler = new android.os.Handler();
     }
     
     private void setupToolbar() {
@@ -106,6 +114,12 @@ public class ChatActivity extends AppCompatActivity {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 btnSend.setEnabled(s != null && s.toString().trim().length() > 0);
+                
+                // Update typing indicator
+                if (conversationId != null) {
+                    boolean isTyping = s != null && s.length() > 0;
+                    updateTypingIndicator(isTyping);
+                }
             }
             
             @Override
@@ -116,6 +130,23 @@ public class ChatActivity extends AppCompatActivity {
         btnSend.setEnabled(false);
     }
     
+    private void updateTypingIndicator(boolean isTyping) {
+        // Remove previous callback
+        if (typingRunnable != null) {
+            typingHandler.removeCallbacks(typingRunnable);
+        }
+        
+        // Update typing status
+        messageRepository.setTyping(conversationId, isTyping)
+                .addOnFailureListener(e -> Log.e(TAG, "Error updating typing status", e));
+        
+        // Auto-clear typing after 3 seconds
+        if (isTyping) {
+            typingRunnable = () -> messageRepository.setTyping(conversationId, false);
+            typingHandler.postDelayed(typingRunnable, 3000);
+        }
+    }
+    
     private void initializeConversation() {
         progressBar.setVisibility(View.VISIBLE);
         
@@ -123,6 +154,7 @@ public class ChatActivity extends AppCompatActivity {
                 .addOnSuccessListener(conversation -> {
                     conversationId = conversation.getConversationId();
                     loadMessages();
+                    listenToConversation();
                 })
                 .addOnFailureListener(e -> {
                     progressBar.setVisibility(View.GONE);
@@ -130,6 +162,44 @@ public class ChatActivity extends AppCompatActivity {
                     Toast.makeText(this, "Failed to load conversation", Toast.LENGTH_SHORT).show();
                     finish();
                 });
+    }
+    
+    private void listenToConversation() {
+        conversationListener = messageRepository.listenToConversation(
+            conversationId,
+            new MessageRepository.OnConversationUpdateListener() {
+                @Override
+                public void onConversationUpdated(Conversation conversation) {
+                    // Update typing indicator
+                    String currentUserId = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser() != null ?
+                            com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser().getUid() : null;
+                    
+                    if (conversation.isOtherUserTyping(currentUserId)) {
+                        showTypingIndicator();
+                    } else {
+                        hideTypingIndicator();
+                    }
+                }
+                
+                @Override
+                public void onError(String error) {
+                    Log.e(TAG, "Error listening to conversation: " + error);
+                }
+            }
+        );
+    }
+    
+    private void showTypingIndicator() {
+        if (tvTypingIndicator != null) {
+            tvTypingIndicator.setVisibility(View.VISIBLE);
+            tvTypingIndicator.setText(otherUsername + " is typing...");
+        }
+    }
+    
+    private void hideTypingIndicator() {
+        if (tvTypingIndicator != null) {
+            tvTypingIndicator.setVisibility(View.GONE);
+        }
     }
     
     private void loadMessages() {
@@ -218,9 +288,22 @@ public class ChatActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        // Remove listener when activity is destroyed
+        // Remove listeners when activity is destroyed
         if (messagesListener != null) {
             messagesListener.remove();
+        }
+        if (conversationListener != null) {
+            conversationListener.remove();
+        }
+        
+        // Clear typing indicator
+        if (conversationId != null) {
+            messageRepository.setTyping(conversationId, false);
+        }
+        
+        // Remove typing handler callbacks
+        if (typingHandler != null && typingRunnable != null) {
+            typingHandler.removeCallbacks(typingRunnable);
         }
     }
     

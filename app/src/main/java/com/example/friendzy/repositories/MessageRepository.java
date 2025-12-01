@@ -384,6 +384,71 @@ public class MessageRepository {
                 .update("isDeleted", true);
     }
     
+    /**
+     * Update typing indicator
+     */
+    public Task<Void> setTyping(String conversationId, boolean isTyping) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        Map<String, Object> update = new HashMap<>();
+        if (isTyping) {
+            update.put("typingUserId", currentUserId);
+            update.put("typingTimestamp", Timestamp.now());
+        } else {
+            update.put("typingUserId", null);
+            update.put("typingTimestamp", null);
+        }
+        
+        return firestore.collection(COLLECTION_CONVERSATIONS)
+                .document(conversationId)
+                .update(update);
+    }
+    
+    /**
+     * Update user online status
+     */
+    public Task<Void> updateOnlineStatus(boolean isOnline) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        Map<String, Object> update = new HashMap<>();
+        update.put("isOnline", isOnline);
+        if (!isOnline) {
+            update.put("lastSeen", Timestamp.now());
+        }
+        
+        return firestore.collection(COLLECTION_USERS)
+                .document(currentUserId)
+                .update(update);
+    }
+    
+    /**
+     * Listen to conversation changes (for typing indicator)
+     */
+    public ListenerRegistration listenToConversation(String conversationId, OnConversationUpdateListener listener) {
+        return firestore.collection(COLLECTION_CONVERSATIONS)
+                .document(conversationId)
+                .addSnapshotListener((snapshot, error) -> {
+                    if (error != null) {
+                        Log.e(TAG, "Error listening to conversation", error);
+                        if (listener != null) {
+                            listener.onError(error.getMessage());
+                        }
+                        return;
+                    }
+                    
+                    if (snapshot != null && snapshot.exists() && listener != null) {
+                        Conversation conversation = Conversation.fromDocument(snapshot);
+                        listener.onConversationUpdated(conversation);
+                    }
+                });
+    }
+    
     // Listener interfaces
     public interface OnMessagesUpdateListener {
         void onMessagesUpdated(List<Message> messages);
@@ -392,6 +457,11 @@ public class MessageRepository {
     
     public interface OnConversationsUpdateListener {
         void onConversationsUpdated(List<Conversation> conversations);
+        void onError(String error);
+    }
+    
+    public interface OnConversationUpdateListener {
+        void onConversationUpdated(Conversation conversation);
         void onError(String error);
     }
 }

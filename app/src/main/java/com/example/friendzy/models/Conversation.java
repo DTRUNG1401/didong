@@ -24,6 +24,10 @@ public class Conversation {
     private boolean isOnline;
     private Timestamp lastSeen;
     
+    // Typing indicator (lưu trong Firestore)
+    private String typingUserId;
+    private Timestamp typingTimestamp;
+    
     public Conversation() {
         this.participantIds = new ArrayList<>();
         this.unreadCount = 0;
@@ -194,5 +198,39 @@ public class Conversation {
     
     public void setLastSeen(Timestamp lastSeen) {
         this.lastSeen = lastSeen;
+    }
+    
+    public String getTypingUserId() {
+        return typingUserId;
+    }
+    
+    public void setTypingUserId(String typingUserId) {
+        this.typingUserId = typingUserId;
+    }
+    
+    public Timestamp getTypingTimestamp() {
+        return typingTimestamp;
+    }
+    
+    public void setTypingTimestamp(Timestamp typingTimestamp) {
+        this.typingTimestamp = typingTimestamp;
+    }
+    
+    /**
+     * Check if other user is typing (within last 3 seconds)
+     */
+    public boolean isOtherUserTyping(String currentUserId) {
+        if (typingUserId == null || typingUserId.equals(currentUserId)) {
+            return false;
+        }
+        
+        if (typingTimestamp == null) {
+            return false;
+        }
+        
+        // Check if typing timestamp is within last 3 seconds
+        long now = System.currentTimeMillis();
+        long typingTime = typingTimestamp.toDate().getTime();
+        return (now - typingTime) < 3000; // 3 seconds
     }
 }
