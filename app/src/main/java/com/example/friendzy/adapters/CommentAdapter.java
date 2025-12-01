@@ -180,19 +180,33 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             });
             
             // Like count
-            if (comment.getLikeCount() > 0) {
-                tvLikeCount.setVisibility(View.VISIBLE);
-                tvLikeCount.setText(comment.getLikeCount() + (comment.getLikeCount() == 1 ? " like" : " likes"));
-            } else {
-                tvLikeCount.setVisibility(View.GONE);
-            }
+            bindLikeState(comment);
             
-            // Like button
-            updateLikeButton(comment.isLiked());
+            // Like button with optimistic UI update that works for both comments and replies
             btnLike.setOnClickListener(v -> {
-                if (listener != null) {
-                    listener.onLikeClick(comment, getAdapterPosition());
+                if (listener == null || comment.getCommentId() == null) {
+                    return;
                 }
+                
+                boolean currentlyLiked = comment.isLiked();
+                
+                // Optimistic update on the local comment model
+                comment.setLiked(!currentlyLiked);
+                comment.setLikeCount(currentlyLiked 
+                        ? Math.max(0, comment.getLikeCount() - 1) 
+                        : comment.getLikeCount() + 1);
+                
+                // Refresh this item UI (works for both main list and replies list)
+                int pos = getAdapterPosition();
+                if (pos != RecyclerView.NO_POSITION) {
+                    notifyItemChanged(pos);
+                } else {
+                    // Fallback: full refresh if position is invalid
+                    notifyDataSetChanged();
+                }
+                
+                // Notify listener so repository can perform Firestore like/unlike
+                listener.onLikeClick(comment, currentlyLiked);
             });
             
             // Reply button - show for all comments (allow nested replies)
@@ -255,6 +269,19 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             });
         }
         
+        private void bindLikeState(Comment comment) {
+            // Like count text
+            if (comment.getLikeCount() > 0) {
+                tvLikeCount.setVisibility(View.VISIBLE);
+                tvLikeCount.setText(comment.getLikeCount() + (comment.getLikeCount() == 1 ? " like" : " likes"));
+            } else {
+                tvLikeCount.setVisibility(View.GONE);
+            }
+            
+            // Like button icon/color
+            updateLikeButton(comment.isLiked());
+        }
+        
         private void updateLikeButton(boolean isLiked) {
             if (isLiked) {
                 btnLike.setImageResource(R.drawable.ic_heart_filled);
@@ -292,7 +319,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
      * Interface cho các interaction với comment
      */
     public interface CommentInteractionListener {
-        void onLikeClick(Comment comment, int position);
+        void onLikeClick(Comment comment, boolean currentlyLiked);
         void onReplyClick(Comment comment);
         void onUserClick(String userId);
         void onLoadReplies(Comment comment, ReplyLoadCallback callback);

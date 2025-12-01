@@ -495,27 +495,24 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
     
     // CommentAdapter.CommentInteractionListener implementation
     @Override
-    public void onLikeClick(Comment comment, int position) {
+    public void onLikeClick(Comment comment, boolean currentlyLiked) {
         if (comment.getCommentId() == null) {
             return;
         }
         
-        boolean currentlyLiked = comment.isLiked();
-        
-        // Optimistic update
-        comment.setLiked(!currentlyLiked);
-        comment.setLikeCount(currentlyLiked ? comment.getLikeCount() - 1 : comment.getLikeCount() + 1);
-        commentAdapter.updateComment(position, comment);
-        
-        // Perform actual like/unlike
+        // Adapter đã cập nhật UI (optimistic). Ở đây chỉ gọi Firestore và xử lý lỗi nếu có.
         (currentlyLiked ? commentRepository.unlikeComment(comment.getCommentId()) 
                         : commentRepository.likeComment(comment.getCommentId()))
                 .addOnFailureListener(e -> {
                     // Revert on failure
                     Log.e(TAG, "Error liking/unliking comment", e);
                     comment.setLiked(currentlyLiked);
-                    comment.setLikeCount(currentlyLiked ? comment.getLikeCount() + 1 : comment.getLikeCount() - 1);
-                    commentAdapter.updateComment(position, comment);
+                    comment.setLikeCount(currentlyLiked 
+                            ? comment.getLikeCount() + 1 
+                            : Math.max(0, comment.getLikeCount() - 1));
+                    if (commentAdapter != null) {
+                        commentAdapter.notifyDataSetChanged();
+                    }
                     Toast.makeText(this, "Failed to update like", Toast.LENGTH_SHORT).show();
                 });
     }

@@ -437,8 +437,8 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 // Setup adapter with interaction listener
                 CommentAdapter commentAdapter = new CommentAdapter(comments, new CommentAdapter.CommentInteractionListener() {
                     @Override
-                    public void onLikeClick(Comment comment, int position) {
-                        // Handle like comment - delegate to main listener if needed
+                    public void onLikeClick(Comment comment, boolean currentlyLiked) {
+                        // TODO: If needed, delegate comment like handling from feed level
                     }
                     
                     @Override

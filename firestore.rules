@@ -34,11 +34,34 @@ service cloud.firestore {
     match /comments/{commentId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      
+      // Cho phép:
+      // - Chủ comment hoặc admin cập nhật/xoá toàn bộ
+      // - Bất kỳ user đăng nhập nào được phép chỉ tăng/giảm các counter (likeCount, replyCount)
+      allow update, delete: if request.auth != null && (
+        // Chủ comment hoặc admin
+        resource.data.userId == request.auth.uid ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true ||
+        // Hoặc chỉ thay đổi các trường counter
+        isCommentCounterOnlyUpdate()
+      );
     }
     
-    // Likes collection
+    function isCommentCounterOnlyUpdate() {
+      let diff = request.resource.data.diff(resource.data);
+      // Chỉ cho phép thay đổi hai trường này
+      return diff.changedKeys().hasOnly(["likeCount", "replyCount"]);
+    }
+    
+    // Likes collection (post likes)
     match /likes/{likeId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+    
+    // Comment likes collection
+    match /commentLikes/{likeId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
       allow delete: if request.auth != null && resource.data.userId == request.auth.uid;

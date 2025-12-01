@@ -165,31 +165,31 @@ public class CommentRepository {
                 .orderBy("createdAt", Query.Direction.ASCENDING)
                 .limit(limit)
                 .get()
-                .continueWith(task -> {
-                    if (task.isSuccessful()) {
-                        QuerySnapshot snapshot = task.getResult();
-                        List<Comment> replies = new ArrayList<>();
-                        List<String> commentIds = new ArrayList<>();
-                        
-                        if (snapshot != null) {
-                            for (QueryDocumentSnapshot document : snapshot) {
-                                Comment comment = Comment.fromDocument(document);
-                                replies.add(comment);
-                                commentIds.add(comment.getCommentId());
-                            }
-                            
-                            // Check which comments are liked by current user
-                            String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
-                            if (!commentIds.isEmpty() && currentUserId != null) {
-                                checkLikedComments(replies, commentIds, currentUserId);
-                            }
-                        }
-                        
-                        return replies;
-                    } else {
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
                         Log.e(TAG, "Error getting comment replies", task.getException());
                         throw task.getException();
                     }
+                    
+                    QuerySnapshot snapshot = task.getResult();
+                    List<Comment> replies = new ArrayList<>();
+                    List<String> commentIds = new ArrayList<>();
+                    
+                    if (snapshot != null) {
+                        for (QueryDocumentSnapshot document : snapshot) {
+                            Comment comment = Comment.fromDocument(document);
+                            replies.add(comment);
+                            commentIds.add(comment.getCommentId());
+                        }
+                    }
+                    
+                    // Check which replies are liked by current user and only return after flag is set
+                    String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+                    if (!commentIds.isEmpty() && currentUserId != null) {
+                        return checkLikedCommentsTask(replies, commentIds, currentUserId);
+                    }
+                    
+                    return Tasks.forResult(replies);
                 });
     }
     

@@ -1031,23 +1031,51 @@ public class PostRepository {
         return firestore.collection(COLLECTION_POSTS)
                 .document(postId)
                 .get()
-                .continueWith(task -> {
-                    if (task.isSuccessful() && task.getResult() != null && task.getResult().exists()) {
-                        DocumentSnapshot document = task.getResult();
-                        Post post = Post.fromDocument(document);
-                        
-                        // Check if current user liked this post
-                        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
-                        if (currentUserId != null) {
-                            checkLikedPost(post, currentUserId);
-                            checkSavedPost(post, currentUserId);
-                        }
-                        
-                        return post;
-                    } else {
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful() || task.getResult() == null || !task.getResult().exists()) {
                         Log.e(TAG, "Post not found or error getting post", task.getException());
-                        return null;
+                        return Tasks.forResult((Post) null);
                     }
+
+                    DocumentSnapshot document = task.getResult();
+                    Post post = Post.fromDocument(document);
+
+                    // Check like/saved state for current user and return post only after both checks complete
+                    String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+                    if (currentUserId == null) {
+                        return Tasks.forResult(post);
+                    }
+
+                    Task<DocumentSnapshot> likeDocTask = firestore.collection(COLLECTION_LIKES)
+                            .document(currentUserId + "_" + post.getPostId())
+                            .get();
+
+                    Task<DocumentSnapshot> savedDocTask = firestore.collection(COLLECTION_SAVED_POSTS)
+                            .document(currentUserId + "_" + post.getPostId())
+                            .get();
+
+                    return Tasks.whenAllSuccess(likeDocTask, savedDocTask)
+                            .continueWith(t -> {
+                                try {
+                                    if (likeDocTask.isSuccessful() && likeDocTask.getResult() != null
+                                            && likeDocTask.getResult().exists()) {
+                                        post.setLiked(true);
+                                    }
+                                } catch (Exception e) {
+                                    Log.w(TAG, "Error checking liked state for post " + postId, e);
+                                }
+
+                                try {
+                                    if (savedDocTask.isSuccessful() && savedDocTask.getResult() != null
+                                            && savedDocTask.getResult().exists()) {
+                                        post.setSaved(true);
+                                    }
+                                } catch (Exception e) {
+                                    Log.w(TAG, "Error checking saved state for post " + postId, e);
+                                }
+
+                                return post;
+                            });
                 });
     }
     
