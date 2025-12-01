@@ -202,15 +202,15 @@
 
 ### Bước 6.1: Chat System
 
-- [ ] Tạo màn hình danh sách conversations
-- [ ] Tạo màn hình chat 1-1
-- [ ] Gửi tin nhắn text
-- [ ] Gửi ảnh/video trong chat
-- [ ] Real-time messaging với Firestore
-- [ ] Typing indicator
-- [ ] Seen message (đã xem)
-- [ ] Trạng thái online/offline
-- [ ] Last seen
+- [x] Tạo màn hình danh sách conversations - ConversationsActivity với real-time updates
+- [x] Tạo màn hình chat 1-1 - ChatActivity với message bubbles
+- [x] Gửi tin nhắn text - Đã implement với real-time sync
+- [ ] Gửi ảnh/video trong chat - Chưa implement (có thể thêm sau)
+- [x] Real-time messaging với Firestore - Đã implement với ListenerRegistration
+- [ ] Typing indicator - Chưa implement (có thể thêm sau)
+- [x] Seen message (đã xem) - Đã có markMessageAsRead() và markConversationAsRead()
+- [ ] Trạng thái online/offline - Model đã có, cần implement tracking
+- [ ] Last seen - Model đã có, cần implement tracking
 
 ### Bước 6.2: Push Notifications cho Chat
 

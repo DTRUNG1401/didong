@@ -9,12 +9,15 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
 import com.google.firebase.storage.UploadTask;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -283,6 +286,62 @@ public class UserRepository {
                     updates.put("postCount", postTask.getResult());
                     
                     return updateUser(userId, updates);
+                });
+    }
+    
+    /**
+     * Search users by username or display name
+     * @param query Search query (minimum 2 characters)
+     * @return Task with list of matching users
+     */
+    public Task<List<User>> searchUsers(String query) {
+        if (query == null || query.trim().length() < 2) {
+            return Tasks.forResult(new ArrayList<>());
+        }
+        
+        String searchQuery = query.trim().toLowerCase();
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        
+        // Search by username (case-insensitive)
+        // Note: Firestore doesn't support case-insensitive search natively
+        // We'll fetch users and filter in memory
+        return firestore.collection(COLLECTION_USERS)
+                .orderBy("username")
+                .limit(50) // Limit to avoid fetching too many users
+                .get()
+                .continueWith(task -> {
+                    if (!task.isSuccessful()) {
+                        throw task.getException();
+                    }
+                    
+                    List<User> results = new ArrayList<>();
+                    QuerySnapshot snapshot = task.getResult();
+                    
+                    if (snapshot != null) {
+                        for (QueryDocumentSnapshot document : snapshot) {
+                            User user = User.fromDocument(document);
+                            
+                            // Skip current user
+                            if (currentUserId != null && user.getUserId().equals(currentUserId)) {
+                                continue;
+                            }
+                            
+                            // Check if username or displayName contains query (case-insensitive)
+                            String username = user.getUsername() != null ? user.getUsername().toLowerCase() : "";
+                            String displayName = user.getDisplayName() != null ? user.getDisplayName().toLowerCase() : "";
+                            
+                            if (username.contains(searchQuery) || displayName.contains(searchQuery)) {
+                                results.add(user);
+                            }
+                            
+                            // Limit results to 20
+                            if (results.size() >= 20) {
+                                break;
+                            }
+                        }
+                    }
+                    
+                    return results;
                 });
     }
 }

@@ -138,12 +138,13 @@ public class MainActivity extends AppCompatActivity {
     }
     
     private void setupSearchBar() {
-        if (searchContainer != null) {
-            searchContainer.setOnClickListener(v -> {
-                // Navigate to Search fragment
-                bottomNavigation.setSelectedItemId(R.id.nav_search);
-            });
-        }
+        // Search bar removed - replaced with Chat in bottom navigation
+        // if (searchContainer != null) {
+        //     searchContainer.setOnClickListener(v -> {
+        //         // Navigate to Search fragment
+        //         bottomNavigation.setSelectedItemId(R.id.nav_search);
+        //     });
+        // }
         
         // Long press logo to open Sample Data Generator (for development)
         if (logoView != null) {
@@ -164,9 +165,11 @@ public class MainActivity extends AppCompatActivity {
                 if (itemId == R.id.nav_home) {
                     loadFragment(new HomeFragment());
                     return true;
-                } else if (itemId == R.id.nav_search) {
-                    loadFragment(new SearchFragment());
-                    return true;
+                } else if (itemId == R.id.nav_chat) {
+                    // Navigate to ConversationsActivity
+                    Intent intent = new Intent(MainActivity.this, com.example.friendzy.ui.chat.ConversationsActivity.class);
+                    startActivity(intent);
+                    return false; // Keep previous selection
                 } else if (itemId == R.id.nav_create) {
                     loadFragment(new CreatePostFragment());
                     return true;

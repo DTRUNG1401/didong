@@ -79,6 +79,20 @@
             android:name=".ui.post.EditPostActivity"
             android:exported="false"
             android:theme="@style/Theme.Friendzy" />
+        <activity
+            android:name=".ui.chat.ConversationsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Friendzy" />
+        <activity
+            android:name=".ui.chat.ChatActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Friendzy"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.chat.NewChatActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Friendzy"
+            android:windowSoftInputMode="adjustResize" />
         
         <!-- FileProvider for sharing files -->
         <provider

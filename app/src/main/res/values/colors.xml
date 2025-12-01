@@ -27,4 +27,7 @@
     
     <!-- Skeleton Loading Colors -->
     <color name="skeleton_color">#E0E0E0</color>
+    
+    <!-- Message Colors -->
+    <color name="message_received_bg">#EEEEEE</color>
 </resources>

@@ -43,6 +43,7 @@
     <string name="edit_profile">Chỉnh sửa hồ sơ</string>
     <string name="follow">Theo dõi</string>
     <string name="unfollow">Bỏ theo dõi</string>
+    <string name="message">Nhắn tin</string>
     <string name="posts">Bài viết</string>
     <string name="followers">Người theo dõi</string>
     <string name="following">Đang theo dõi</string>
@@ -67,9 +68,15 @@
     <!-- Bottom Navigation -->
     <string name="nav_home">Trang chủ</string>
     <string name="nav_search">Tìm kiếm</string>
+    <string name="nav_chat">Tin nhắn</string>
     <string name="nav_create">Tạo</string>
     <string name="nav_notifications">Thông báo</string>
     <string name="nav_profile">Hồ sơ</string>
+    
+    <!-- Chat -->
+    <string name="new_chat">Trò chuyện mới</string>
+    <string name="search_users">Tìm người dùng...</string>
+    <string name="start_conversation">Bắt đầu trò chuyện</string>
     
     <!-- Post Item -->
     <string name="likes">lượt thích</string>

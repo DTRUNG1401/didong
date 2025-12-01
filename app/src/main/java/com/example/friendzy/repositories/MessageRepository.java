@@ -1,0 +1,397 @@
+package com.example.friendzy.repositories;
+
+import android.net.Uri;
+import android.util.Log;
+import com.example.friendzy.models.Conversation;
+import com.example.friendzy.models.Message;
+import com.example.friendzy.models.User;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.Timestamp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.google.firebase.storage.FirebaseStorage;
+import com.google.firebase.storage.StorageReference;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Repository cho Messages và Conversations
+ */
+public class MessageRepository {
+    private static final String TAG = "MessageRepository";
+    private static final String COLLECTION_CONVERSATIONS = "conversations";
+    private static final String COLLECTION_MESSAGES = "messages";
+    private static final String COLLECTION_USERS = "users";
+    
+    private final FirebaseFirestore firestore;
+    private final FirebaseAuth auth;
+    private final FirebaseStorage storage;
+    
+    public MessageRepository() {
+        this.firestore = FirebaseFirestore.getInstance();
+        this.auth = FirebaseAuth.getInstance();
+        this.storage = FirebaseStorage.getInstance();
+    }
+    
+    /**
+     * Get or create conversation between two users
+     */
+    public Task<Conversation> getOrCreateConversation(String otherUserId) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        String conversationId = Conversation.getConversationId(currentUserId, otherUserId);
+        
+        return firestore.collection(COLLECTION_CONVERSATIONS)
+                .document(conversationId)
+                .get()
+                .continueWithTask(task -> {
+                    if (task.isSuccessful() && task.getResult() != null && task.getResult().exists()) {
+                        // Conversation exists
+                        Conversation conversation = Conversation.fromDocument(task.getResult());
+                        return Tasks.forResult(conversation);
+                    } else {
+                        // Create new conversation
+                        List<String> participants = new ArrayList<>();
+                        participants.add(currentUserId);
+                        participants.add(otherUserId);
+                        
+                        Conversation newConversation = new Conversation(conversationId, participants);
+                        
+                        return firestore.collection(COLLECTION_CONVERSATIONS)
+                                .document(conversationId)
+                                .set(newConversation.toMap())
+                                .continueWith(setTask -> newConversation);
+                    }
+                });
+    }
+    
+    /**
+     * Get all conversations for current user
+     */
+    public Task<List<Conversation>> getConversations() {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        return firestore.collection(COLLECTION_CONVERSATIONS)
+                .whereArrayContains("participantIds", currentUserId)
+                .orderBy("lastMessageTime", Query.Direction.DESCENDING)
+                .get()
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        throw task.getException();
+                    }
+                    
+                    List<Conversation> conversations = new ArrayList<>();
+                    List<Task<Conversation>> conversationTasks = new ArrayList<>();
+                    
+                    for (QueryDocumentSnapshot document : task.getResult()) {
+                        Conversation conversation = Conversation.fromDocument(document);
+                        
+                        // Get other user info
+                        String otherUserId = conversation.getOtherUserId(currentUserId);
+                        if (otherUserId != null) {
+                            Task<Conversation> conversationTask = getUserInfo(otherUserId)
+                                    .continueWith(userTask -> {
+                                        if (userTask.isSuccessful() && userTask.getResult() != null) {
+                                            User otherUser = userTask.getResult();
+                                            conversation.setOtherUserId(otherUserId);
+                                            conversation.setOtherUserName(otherUser.getUsername());
+                                            conversation.setOtherUserAvatarUrl(otherUser.getAvatarUrl());
+                                            conversation.setOnline(otherUser.isOnline());
+                                            conversation.setLastSeen(otherUser.getLastSeen());
+                                        }
+                                        return conversation;
+                                    });
+                            
+                            conversationTasks.add(conversationTask);
+                        }
+                    }
+                    
+                    return Tasks.whenAllSuccess(conversationTasks);
+                });
+    }
+
+    
+    /**
+     * Get user info
+     */
+    private Task<User> getUserInfo(String userId) {
+        return firestore.collection(COLLECTION_USERS)
+                .document(userId)
+                .get()
+                .continueWith(task -> {
+                    if (task.isSuccessful() && task.getResult() != null && task.getResult().exists()) {
+                        return User.fromDocument(task.getResult());
+                    }
+                    return null;
+                });
+    }
+    
+    /**
+     * Send text message
+     */
+    public Task<String> sendMessage(String conversationId, String receiverId, String text) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        // Get current user info
+        return firestore.collection(COLLECTION_USERS)
+                .document(currentUserId)
+                .get()
+                .continueWithTask(userTask -> {
+                    String senderName = "";
+                    String senderAvatarUrl = "";
+                    
+                    if (userTask.isSuccessful() && userTask.getResult() != null && userTask.getResult().exists()) {
+                        User currentUser = User.fromDocument(userTask.getResult());
+                        senderName = currentUser.getUsername();
+                        senderAvatarUrl = currentUser.getAvatarUrl();
+                    }
+                    
+                    // Create message
+                    Message message = new Message();
+                    message.setConversationId(conversationId);
+                    message.setSenderId(currentUserId);
+                    message.setSenderName(senderName);
+                    message.setSenderAvatarUrl(senderAvatarUrl);
+                    message.setReceiverId(receiverId);
+                    message.setText(text);
+                    message.setType(Message.MessageType.TEXT);
+                    message.setCreatedAt(Timestamp.now());
+                    
+                    // Add message to Firestore
+                    return firestore.collection(COLLECTION_MESSAGES)
+                            .add(message.toMap())
+                            .continueWithTask(addTask -> {
+                                if (!addTask.isSuccessful()) {
+                                    throw addTask.getException();
+                                }
+                                
+                                String messageId = addTask.getResult().getId();
+                                
+                                // Update messageId in document
+                                addTask.getResult().update("messageId", messageId);
+                                
+                                // Update conversation's last message
+                                Map<String, Object> conversationUpdate = new HashMap<>();
+                                conversationUpdate.put("lastMessage", text);
+                                conversationUpdate.put("lastMessageSenderId", currentUserId);
+                                conversationUpdate.put("lastMessageTime", Timestamp.now());
+                                
+                                return firestore.collection(COLLECTION_CONVERSATIONS)
+                                        .document(conversationId)
+                                        .update(conversationUpdate)
+                                        .continueWith(updateTask -> messageId);
+                            });
+                });
+    }
+    
+    /**
+     * Get messages in a conversation
+     */
+    public Task<List<Message>> getMessages(String conversationId, int limit) {
+        return firestore.collection(COLLECTION_MESSAGES)
+                .whereEqualTo("conversationId", conversationId)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(limit)
+                .get()
+                .continueWith(task -> {
+                    if (!task.isSuccessful()) {
+                        throw task.getException();
+                    }
+                    
+                    List<Message> messages = new ArrayList<>();
+                    for (QueryDocumentSnapshot document : task.getResult()) {
+                        Message message = Message.fromDocument(document);
+                        messages.add(message);
+                    }
+                    
+                    // Reverse to show oldest first
+                    java.util.Collections.reverse(messages);
+                    
+                    return messages;
+                });
+    }
+    
+    /**
+     * Listen to messages in real-time
+     */
+    public ListenerRegistration listenToMessages(String conversationId, OnMessagesUpdateListener listener) {
+        return firestore.collection(COLLECTION_MESSAGES)
+                .whereEqualTo("conversationId", conversationId)
+                .orderBy("createdAt", Query.Direction.ASCENDING)
+                .addSnapshotListener((snapshots, error) -> {
+                    if (error != null) {
+                        Log.e(TAG, "Error listening to messages", error);
+                        if (listener != null) {
+                            listener.onError(error.getMessage());
+                        }
+                        return;
+                    }
+                    
+                    if (snapshots != null && listener != null) {
+                        List<Message> messages = new ArrayList<>();
+                        for (QueryDocumentSnapshot document : snapshots) {
+                            Message message = Message.fromDocument(document);
+                            messages.add(message);
+                        }
+                        listener.onMessagesUpdated(messages);
+                    }
+                });
+    }
+    
+    /**
+     * Listen to conversations in real-time
+     */
+    public ListenerRegistration listenToConversations(OnConversationsUpdateListener listener) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            if (listener != null) {
+                listener.onError("User not logged in");
+            }
+            return null;
+        }
+        
+        // Try with orderBy first, if fails (no index), try without orderBy
+        return firestore.collection(COLLECTION_CONVERSATIONS)
+                .whereArrayContains("participantIds", currentUserId)
+                .addSnapshotListener((snapshots, error) -> {
+                    if (error != null) {
+                        Log.e(TAG, "Error listening to conversations", error);
+                        if (listener != null) {
+                            listener.onError(error.getMessage());
+                        }
+                        return;
+                    }
+                    
+                    if (snapshots != null && listener != null) {
+                        List<Conversation> conversations = new ArrayList<>();
+                        List<Task<Conversation>> conversationTasks = new ArrayList<>();
+                        
+                        for (QueryDocumentSnapshot document : snapshots) {
+                            Conversation conversation = Conversation.fromDocument(document);
+                            
+                            // Get other user info
+                            String otherUserId = conversation.getOtherUserId(currentUserId);
+                            if (otherUserId != null) {
+                                Task<Conversation> conversationTask = getUserInfo(otherUserId)
+                                        .continueWith(userTask -> {
+                                            if (userTask.isSuccessful() && userTask.getResult() != null) {
+                                                User otherUser = userTask.getResult();
+                                                conversation.setOtherUserId(otherUserId);
+                                                conversation.setOtherUserName(otherUser.getUsername());
+                                                conversation.setOtherUserAvatarUrl(otherUser.getAvatarUrl());
+                                                conversation.setOnline(otherUser.isOnline());
+                                                conversation.setLastSeen(otherUser.getLastSeen());
+                                            }
+                                            return conversation;
+                                        });
+                                
+                                conversationTasks.add(conversationTask);
+                            }
+                        }
+                        
+                        // If no conversations, return empty list immediately
+                        if (conversationTasks.isEmpty()) {
+                            listener.onConversationsUpdated(new ArrayList<>());
+                            return;
+                        }
+                        
+                        Tasks.whenAllSuccess(conversationTasks)
+                                .addOnSuccessListener(results -> {
+                                    List<Conversation> finalConversations = new ArrayList<>();
+                                    for (Object result : results) {
+                                        if (result instanceof Conversation) {
+                                            finalConversations.add((Conversation) result);
+                                        }
+                                    }
+                                    
+                                    // Sort by lastMessageTime (manual sorting since we removed orderBy)
+                                    java.util.Collections.sort(finalConversations, (c1, c2) -> {
+                                        if (c1.getLastMessageTime() == null && c2.getLastMessageTime() == null) return 0;
+                                        if (c1.getLastMessageTime() == null) return 1;
+                                        if (c2.getLastMessageTime() == null) return -1;
+                                        return c2.getLastMessageTime().compareTo(c1.getLastMessageTime());
+                                    });
+                                    
+                                    listener.onConversationsUpdated(finalConversations);
+                                })
+                                .addOnFailureListener(e -> {
+                                    Log.e(TAG, "Error getting user info for conversations", e);
+                                    listener.onError(e.getMessage());
+                                });
+                    }
+                });
+    }
+    
+    /**
+     * Mark message as read
+     */
+    public Task<Void> markMessageAsRead(String messageId) {
+        return firestore.collection(COLLECTION_MESSAGES)
+                .document(messageId)
+                .update("isRead", true);
+    }
+    
+    /**
+     * Mark all messages in conversation as read
+     */
+    public Task<Void> markConversationAsRead(String conversationId) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        return firestore.collection(COLLECTION_MESSAGES)
+                .whereEqualTo("conversationId", conversationId)
+                .whereEqualTo("receiverId", currentUserId)
+                .whereEqualTo("isRead", false)
+                .get()
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        throw task.getException();
+                    }
+                    
+                    List<Task<Void>> updateTasks = new ArrayList<>();
+                    for (QueryDocumentSnapshot document : task.getResult()) {
+                        updateTasks.add(document.getReference().update("isRead", true));
+                    }
+                    
+                    return Tasks.whenAll(updateTasks);
+                });
+    }
+    
+    /**
+     * Delete message
+     */
+    public Task<Void> deleteMessage(String messageId) {
+        return firestore.collection(COLLECTION_MESSAGES)
+                .document(messageId)
+                .update("isDeleted", true);
+    }
+    
+    // Listener interfaces
+    public interface OnMessagesUpdateListener {
+        void onMessagesUpdated(List<Message> messages);
+        void onError(String error);
+    }
+    
+    public interface OnConversationsUpdateListener {
+        void onConversationsUpdated(List<Conversation> conversations);
+        void onError(String error);
+    }
+}

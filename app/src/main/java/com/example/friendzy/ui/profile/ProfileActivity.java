@@ -58,6 +58,7 @@ public class ProfileActivity extends AppCompatActivity {
     private ImageButton btnEditAvatar;
     private ImageButton btnEditUsername;
     private MaterialButton btnEditProfile;
+    private MaterialButton btnMessage;
     private TabLayout tabLayout;
     private ViewPager2 viewPager;
     private ProgressBar progressBar;
@@ -70,6 +71,7 @@ public class ProfileActivity extends AppCompatActivity {
     private FirebaseAuth.AuthStateListener authStateListener;
     private String currentUserId;
     private String viewingUserId; // User ID của profile đang xem
+    private User viewingUser; // User object của profile đang xem
     private boolean isOwnProfile;
     private boolean hasInitialized = false;
     private boolean isFollowing = false;
@@ -193,6 +195,7 @@ public class ProfileActivity extends AppCompatActivity {
         btnEditAvatar = findViewById(R.id.btnEditAvatar);
         btnEditUsername = findViewById(R.id.btnEditUsername);
         btnEditProfile = findViewById(R.id.btnEditProfile);
+        btnMessage = findViewById(R.id.btnMessage);
         tabLayout = findViewById(R.id.tabLayout);
         viewPager = findViewById(R.id.viewPager);
         progressBar = findViewById(R.id.progressBar);
@@ -205,6 +208,10 @@ public class ProfileActivity extends AppCompatActivity {
                 handleFollowUnfollow();
             }
         });
+        
+        if (btnMessage != null) {
+            btnMessage.setOnClickListener(v -> openChat());
+        }
         
         if (btnEditAvatar != null) {
             btnEditAvatar.setOnClickListener(v -> openEditProfile());
@@ -364,6 +371,9 @@ public class ProfileActivity extends AppCompatActivity {
     }
     
     private void displayUserProfile(User user) {
+        // Save user data for later use
+        this.viewingUser = user;
+        
         // Set username (display name or username without @)
         String displayName = user.getDisplayName() != null && !user.getDisplayName().isEmpty() 
                 ? user.getDisplayName() 
@@ -401,12 +411,19 @@ public class ProfileActivity extends AppCompatActivity {
                 btnEditUsername.setVisibility(View.VISIBLE);
             }
             btnEditProfile.setText(getString(R.string.edit_profile));
+            if (btnMessage != null) {
+                btnMessage.setVisibility(View.GONE);
+            }
         } else {
             if (btnEditAvatar != null) {
                 btnEditAvatar.setVisibility(View.GONE);
             }
             if (btnEditUsername != null) {
                 btnEditUsername.setVisibility(View.GONE);
+            }
+            // Show message button for other users
+            if (btnMessage != null) {
+                btnMessage.setVisibility(View.VISIBLE);
             }
             // Check if following and set button text accordingly
             checkFollowStatus();
@@ -710,6 +727,23 @@ public class ProfileActivity extends AppCompatActivity {
                 viewPager.setVisibility(View.VISIBLE);
             }
         }
+    }
+    
+    /**
+     * Open chat with this user
+     */
+    private void openChat() {
+        if (viewingUser == null || viewingUserId == null) {
+            Toast.makeText(this, "Cannot open chat", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        Intent intent = com.example.friendzy.ui.chat.ChatActivity.createIntent(
+            this,
+            viewingUserId,
+            viewingUser.getUsername()
+        );
+        startActivity(intent);
     }
     
     /**

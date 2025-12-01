@@ -43,6 +43,7 @@
     <string name="edit_profile">Edit Profile</string>
     <string name="follow">Follow</string>
     <string name="unfollow">Unfollow</string>
+    <string name="message">Message</string>
     <string name="posts">Posts</string>
     <string name="followers">Followers</string>
     <string name="following">Following</string>
@@ -67,9 +68,15 @@
     <!-- Bottom Navigation -->
     <string name="nav_home">Home</string>
     <string name="nav_search">Search</string>
+    <string name="nav_chat">Chat</string>
     <string name="nav_create">Create</string>
     <string name="nav_notifications">Notifications</string>
     <string name="nav_profile">Profile</string>
+    
+    <!-- Chat -->
+    <string name="new_chat">New Chat</string>
+    <string name="search_users">Search users...</string>
+    <string name="start_conversation">Start Conversation</string>
     
     <!-- Post Item -->
     <string name="likes">likes</string>
