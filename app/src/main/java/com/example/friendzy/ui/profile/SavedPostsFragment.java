@@ -296,10 +296,27 @@ public class SavedPostsFragment extends Fragment implements PostAdapter.OnPostIn
 
     @Override
     public void onLoadComments(Post post, PostAdapter.CommentLoadCallback callback) {
-        // Không load comment ở tab Đã lưu để đơn giản, adapter sẽ xử lý toggle comment section nếu cần
-        if (callback != null) {
-            callback.onCommentsLoaded(new ArrayList<>());
+        if (post.getPostId() == null) {
+            if (callback != null) {
+                callback.onError("Post ID not found");
+            }
+            return;
         }
+
+        com.example.friendzy.repositories.CommentRepository commentRepository =
+                new com.example.friendzy.repositories.CommentRepository();
+
+        commentRepository.getPostComments(post.getPostId(), 10)
+                .addOnSuccessListener(comments -> {
+                    if (callback != null) {
+                        callback.onCommentsLoaded(comments);
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    if (callback != null) {
+                        callback.onError("Failed to load comments");
+                    }
+                });
     }
 
     @Override
@@ -312,10 +329,27 @@ public class SavedPostsFragment extends Fragment implements PostAdapter.OnPostIn
 
     @Override
     public void onLoadReplies(com.example.friendzy.models.Comment comment, com.example.friendzy.adapters.CommentAdapter.ReplyLoadCallback callback) {
-        // Không load replies từ tab Đã lưu
-        if (callback != null) {
-            callback.onRepliesLoaded(new ArrayList<>());
+        if (comment.getCommentId() == null) {
+            if (callback != null) {
+                callback.onError("Comment ID not found");
+            }
+            return;
         }
+
+        com.example.friendzy.repositories.CommentRepository commentRepository =
+                new com.example.friendzy.repositories.CommentRepository();
+
+        commentRepository.getCommentReplies(comment.getCommentId(), 20)
+                .addOnSuccessListener(replies -> {
+                    if (callback != null) {
+                        callback.onRepliesLoaded(replies);
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    if (callback != null) {
+                        callback.onError("Failed to load replies");
+                    }
+                });
     }
 
     private int getPostPosition(Post post) {

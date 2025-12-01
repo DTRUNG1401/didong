@@ -632,7 +632,7 @@ public class PostRepository {
     }
     
     /**
-     * Kiểm tra posts nào đã được like bởi current user
+     * Kiểm tra posts nào đã được like và save bởi current user
      * Returns Task để có thể chờ kết quả trước khi return posts
      */
     private Task<List<Post>> checkLikedPosts(List<Post> posts, List<String> postIds, String currentUserId) {
@@ -643,7 +643,7 @@ public class PostRepository {
         // Query likes for all posts at once
         // Firestore whereIn chỉ hỗ trợ tối đa 10 items, nên cần chia batch
         final int BATCH_SIZE = 10;
-        List<Task<QuerySnapshot>> tasks = new ArrayList<>();
+        List<Task<QuerySnapshot>> likeTasks = new ArrayList<>();
         
         for (int i = 0; i < postIds.size(); i += BATCH_SIZE) {
             int end = Math.min(i + BATCH_SIZE, postIds.size());
@@ -654,35 +654,57 @@ public class PostRepository {
                     .whereIn("postId", batch)
                     .get();
             
-            tasks.add(batchTask);
+            likeTasks.add(batchTask);
         }
         
-        if (tasks.isEmpty()) {
-            return Tasks.forResult(posts);
-        }
-        
-        return Tasks.whenAllSuccess(tasks).continueWith(allTasks -> {
-            List<String> likedPostIds = new ArrayList<>();
-            
-            if (allTasks.isSuccessful() && allTasks.getResult() != null) {
-                for (Object obj : allTasks.getResult()) {
-                    if (obj instanceof QuerySnapshot) {
-                        QuerySnapshot snapshot = (QuerySnapshot) obj;
-                        for (QueryDocumentSnapshot document : snapshot) {
-                            String postId = document.getString("postId");
-                            if (postId != null) {
-                                likedPostIds.add(postId);
+        // Nếu không có likeTasks, chỉ cần check saved state
+        Task<Void> likesCombinedTask;
+        if (likeTasks.isEmpty()) {
+            likesCombinedTask = Tasks.forResult(null);
+        } else {
+            likesCombinedTask = Tasks.whenAllSuccess(likeTasks).continueWith(allTasks -> {
+                List<String> likedPostIds = new ArrayList<>();
+                
+                if (allTasks.isSuccessful() && allTasks.getResult() != null) {
+                    for (Object obj : allTasks.getResult()) {
+                        if (obj instanceof QuerySnapshot) {
+                            QuerySnapshot snapshot = (QuerySnapshot) obj;
+                            for (QueryDocumentSnapshot document : snapshot) {
+                                String postId = document.getString("postId");
+                                if (postId != null) {
+                                    likedPostIds.add(postId);
+                                }
                             }
                         }
                     }
                 }
-            }
-            
-            // Mark posts as liked
-            for (Post post : posts) {
-                if (likedPostIds.contains(post.getPostId())) {
-                    post.setLiked(true);
+                
+                // Mark posts as liked
+                for (Post post : posts) {
+                    if (likedPostIds.contains(post.getPostId())) {
+                        post.setLiked(true);
+                    }
                 }
+                
+                return null;
+            });
+        }
+        
+        // Đồng thời lấy danh sách postId đã được save để set isSaved
+        Task<List<String>> savedIdsTask = getSavedPostIds(currentUserId);
+        
+        return Tasks.whenAll(likesCombinedTask, savedIdsTask).continueWith(task -> {
+            try {
+                List<String> savedPostIds = savedIdsTask.getResult();
+                if (savedPostIds != null) {
+                    for (Post post : posts) {
+                        if (savedPostIds.contains(post.getPostId())) {
+                            post.setSaved(true);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Error checking saved posts for current user", e);
             }
             
             return posts;
@@ -922,6 +944,8 @@ public class PostRepository {
                                     QuerySnapshot querySnapshot = (QuerySnapshot) result;
                                     for (QueryDocumentSnapshot document : querySnapshot) {
                                         Post post = Post.fromDocument(document);
+                                        // Tất cả posts trong danh sách này đều đã được save bởi user hiện tại
+                                        post.setSaved(true);
                                         posts.add(post);
                                     }
                                 }
