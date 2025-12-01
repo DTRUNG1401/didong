@@ -1124,4 +1124,143 @@ public class PostRepository {
                     }
                 });
     }
+    
+    /**
+     * Update post caption
+     */
+    public Task<Void> updatePostCaption(String postId, String newCaption) {
+        String userId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (userId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("caption", newCaption);
+        updates.put("updatedAt", Timestamp.now());
+        updates.put("isEdited", true);
+        
+        return firestore.collection(COLLECTION_POSTS)
+                .document(postId)
+                .update(updates);
+    }
+    
+    /**
+     * Delete post and all associated data (images, videos, likes, comments, saved posts)
+     */
+    public Task<Void> deletePost(String postId, String userId) {
+        if (userId == null || postId == null) {
+            return Tasks.forException(new Exception("Invalid parameters"));
+        }
+        
+        // First, get the post to check ownership and get media URLs
+        return firestore.collection(COLLECTION_POSTS)
+                .document(postId)
+                .get()
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful() || task.getResult() == null || !task.getResult().exists()) {
+                        return Tasks.forException(new Exception("Post not found"));
+                    }
+                    
+                    DocumentSnapshot document = task.getResult();
+                    String postUserId = document.getString("userId");
+                    
+                    // Check ownership
+                    if (!userId.equals(postUserId)) {
+                        return Tasks.forException(new Exception("You don't have permission to delete this post"));
+                    }
+                    
+                    Post post = Post.fromDocument(document);
+                    
+                    // Delete media files from Storage
+                    List<Task<Void>> deleteTasks = new ArrayList<>();
+                    
+                    // Delete images
+                    if (post.hasImages()) {
+                        for (int i = 0; i < post.getImageUrls().size(); i++) {
+                            StorageReference imageRef = storage.getReference()
+                                    .child("posts")
+                                    .child(postId)
+                                    .child("images")
+                                    .child("image_" + i + ".jpg");
+                            deleteTasks.add(imageRef.delete().continueWith(t -> null)); // Continue even if fails
+                        }
+                    }
+                    
+                    // Delete video
+                    if (post.hasVideo()) {
+                        StorageReference videoRef = storage.getReference()
+                                .child("posts")
+                                .child(postId)
+                                .child("videos")
+                                .child("video.mp4");
+                        deleteTasks.add(videoRef.delete().continueWith(t -> null)); // Continue even if fails
+                    }
+                    
+                    // Delete likes
+                    Task<Void> deleteLikesTask = firestore.collection(COLLECTION_LIKES)
+                            .whereEqualTo("postId", postId)
+                            .get()
+                            .continueWithTask(likesTask -> {
+                                if (likesTask.isSuccessful() && likesTask.getResult() != null) {
+                                    List<Task<Void>> likeDeleteTasks = new ArrayList<>();
+                                    for (QueryDocumentSnapshot likeDoc : likesTask.getResult()) {
+                                        likeDeleteTasks.add(likeDoc.getReference().delete());
+                                    }
+                                    return Tasks.whenAll(likeDeleteTasks);
+                                }
+                                return Tasks.forResult(null);
+                            });
+                    deleteTasks.add(deleteLikesTask);
+                    
+                    // Delete saved posts
+                    Task<Void> deleteSavedTask = firestore.collection(COLLECTION_SAVED_POSTS)
+                            .whereEqualTo("postId", postId)
+                            .get()
+                            .continueWithTask(savedTask -> {
+                                if (savedTask.isSuccessful() && savedTask.getResult() != null) {
+                                    List<Task<Void>> savedDeleteTasks = new ArrayList<>();
+                                    for (QueryDocumentSnapshot savedDoc : savedTask.getResult()) {
+                                        savedDeleteTasks.add(savedDoc.getReference().delete());
+                                    }
+                                    return Tasks.whenAll(savedDeleteTasks);
+                                }
+                                return Tasks.forResult(null);
+                            });
+                    deleteTasks.add(deleteSavedTask);
+                    
+                    // Delete comments
+                    Task<Void> deleteCommentsTask = firestore.collection("comments")
+                            .whereEqualTo("postId", postId)
+                            .get()
+                            .continueWithTask(commentsTask -> {
+                                if (commentsTask.isSuccessful() && commentsTask.getResult() != null) {
+                                    List<Task<Void>> commentDeleteTasks = new ArrayList<>();
+                                    for (QueryDocumentSnapshot commentDoc : commentsTask.getResult()) {
+                                        commentDeleteTasks.add(commentDoc.getReference().delete());
+                                    }
+                                    return Tasks.whenAll(commentDeleteTasks);
+                                }
+                                return Tasks.forResult(null);
+                            });
+                    deleteTasks.add(deleteCommentsTask);
+                    
+                    // Wait for all deletions to complete
+                    return Tasks.whenAll(deleteTasks)
+                            .continueWithTask(allDeletesTask -> {
+                                // Finally, delete the post document
+                                return firestore.collection(COLLECTION_POSTS)
+                                        .document(postId)
+                                        .delete();
+                            })
+                            .continueWithTask(deletePostTask -> {
+                                if (deletePostTask.isSuccessful()) {
+                                    // Update user's post count
+                                    return firestore.collection("users")
+                                            .document(userId)
+                                            .update("postCount", com.google.firebase.firestore.FieldValue.increment(-1));
+                                }
+                                throw deletePostTask.getException();
+                            });
+                });
+    }
 }

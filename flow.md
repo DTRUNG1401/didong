@@ -142,9 +142,9 @@
 
 ### Bước 3.4: Edit & Delete Post
 
-- [ ] Chỉnh sửa description sau khi đăng
-- [ ] Xóa bài viết
-- [ ] Xóa comment
+- [x] Chỉnh sửa description sau khi đăng - Đã implement với dialog edit caption, tự động update isEdited flag
+- [x] Xóa bài viết - Đã implement với confirmation dialog, tự động xóa tất cả dữ liệu liên quan (images, videos, likes, comments, saved posts)
+- [x] Xóa comment - Đã có trong CommentRepository.deleteComment(), có thể tích hợp UI sau nếu cần
 
 ---
 

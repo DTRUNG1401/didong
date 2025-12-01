@@ -514,8 +514,96 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
     
     @Override
     public void onMoreClick(Post post) {
-        // TODO: Implement more options
-        Toast.makeText(getContext(), "More options coming soon", Toast.LENGTH_SHORT).show();
+        // Report post (for other users' posts)
+        Toast.makeText(getContext(), "Report functionality coming soon", Toast.LENGTH_SHORT).show();
+    }
+    
+    @Override
+    public void onEditClick(Post post, int position) {
+        if (getContext() == null) return;
+        
+        // Show dialog to edit caption
+        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(getContext());
+        builder.setTitle("Edit Post");
+        
+        // Create EditText for caption
+        final android.widget.EditText input = new android.widget.EditText(getContext());
+        input.setText(post.getCaption());
+        input.setHint("Enter new caption");
+        input.setPadding(50, 30, 50, 30);
+        builder.setView(input);
+        
+        builder.setPositiveButton("Save", (dialog, which) -> {
+            String newCaption = input.getText().toString().trim();
+            updatePostCaption(post, newCaption, position);
+        });
+        
+        builder.setNegativeButton("Cancel", (dialog, which) -> dialog.cancel());
+        
+        builder.show();
+    }
+    
+    @Override
+    public void onDeleteClick(Post post, int position) {
+        if (getContext() == null) return;
+        
+        // Show confirmation dialog
+        new android.app.AlertDialog.Builder(getContext())
+                .setTitle("Delete Post")
+                .setMessage("Are you sure you want to delete this post? This action cannot be undone.")
+                .setPositiveButton("Delete", (dialog, which) -> {
+                    deletePost(post, position);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+    
+    private void updatePostCaption(Post post, String newCaption, int position) {
+        if (post.getPostId() == null) return;
+        
+        postRepository.updatePostCaption(post.getPostId(), newCaption)
+                .addOnSuccessListener(aVoid -> {
+                    // Update local post object
+                    post.setCaption(newCaption);
+                    post.setEdited(true);
+                    postAdapter.updatePost(position, post);
+                    Toast.makeText(getContext(), "Post updated successfully", Toast.LENGTH_SHORT).show();
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error updating post", e);
+                    Toast.makeText(getContext(), "Failed to update post: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
+    }
+    
+    private void deletePost(Post post, int position) {
+        if (post.getPostId() == null || post.getUserId() == null) return;
+        
+        // Show progress
+        if (getContext() != null) {
+            Toast.makeText(getContext(), "Deleting post...", Toast.LENGTH_SHORT).show();
+        }
+        
+        postRepository.deletePost(post.getPostId(), post.getUserId())
+                .addOnSuccessListener(aVoid -> {
+                    // Remove from list
+                    posts.remove(position);
+                    postAdapter.notifyItemRemoved(position);
+                    
+                    // Show empty state if no posts left
+                    if (posts.isEmpty()) {
+                        showEmptyState();
+                    }
+                    
+                    if (getContext() != null) {
+                        Toast.makeText(getContext(), "Post deleted successfully", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error deleting post", e);
+                    if (getContext() != null) {
+                        Toast.makeText(getContext(), "Failed to delete post: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
+                });
     }
     
     @Override

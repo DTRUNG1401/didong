@@ -40,6 +40,8 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         void onShareClick(Post post);
         void onSaveClick(Post post);
         void onMoreClick(Post post);
+        void onEditClick(Post post, int position);
+        void onDeleteClick(Post post, int position);
         void onUsernameClick(Post post);
         void onAvatarClick(Post post);
         void onPostClick(Post post); // Click on post to view details
@@ -277,7 +279,7 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             
             btnMore.setOnClickListener(v -> {
                 if (listener != null) {
-                    listener.onMoreClick(post);
+                    showPostOptionsMenu(v, post);
                 }
             });
             
@@ -522,6 +524,50 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     return days + " " + itemView.getContext().getString(R.string.days_ago);
                 }
             }
+        }
+        
+        private void showPostOptionsMenu(View anchor, Post post) {
+            android.widget.PopupMenu popupMenu = new android.widget.PopupMenu(itemView.getContext(), anchor);
+            
+            // Check if this is the current user's post
+            String currentUserId = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser() != null ?
+                    com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser().getUid() : null;
+            boolean isOwnPost = currentUserId != null && currentUserId.equals(post.getUserId());
+            
+            if (isOwnPost) {
+                // Show Edit and Delete options for own posts
+                popupMenu.getMenu().add(0, 1, 0, "Edit");
+                popupMenu.getMenu().add(0, 2, 1, "Delete");
+            } else {
+                // Show Report option for other users' posts
+                popupMenu.getMenu().add(0, 3, 0, "Report");
+            }
+            
+            popupMenu.setOnMenuItemClickListener(item -> {
+                int itemId = item.getItemId();
+                if (itemId == 1) {
+                    // Edit
+                    if (listener != null) {
+                        listener.onEditClick(post, getAdapterPosition());
+                    }
+                    return true;
+                } else if (itemId == 2) {
+                    // Delete
+                    if (listener != null) {
+                        listener.onDeleteClick(post, getAdapterPosition());
+                    }
+                    return true;
+                } else if (itemId == 3) {
+                    // Report
+                    if (listener != null) {
+                        listener.onMoreClick(post);
+                    }
+                    return true;
+                }
+                return false;
+            });
+            
+            popupMenu.show();
         }
     }
 }

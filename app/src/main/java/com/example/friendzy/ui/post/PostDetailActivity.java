@@ -246,6 +246,12 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         if (btnShare != null) {
             btnShare.setOnClickListener(v -> handleShareClick());
         }
+        
+        // Setup more button for edit/delete
+        ImageButton btnMore = postContent.findViewById(R.id.btnMore);
+        if (btnMore != null) {
+            btnMore.setOnClickListener(v -> showPostOptionsMenu(v, post));
+        }
     }
     
     private String getTimeAgo(java.util.Date date) {
@@ -557,6 +563,114 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                     if (callback != null) {
                         callback.onError("Failed to load replies");
                     }
+                });
+    }
+    
+    private void showPostOptionsMenu(View anchor, Post post) {
+        android.widget.PopupMenu popupMenu = new android.widget.PopupMenu(this, anchor);
+        
+        // Check if this is the current user's post
+        String currentUserId = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser() != null ?
+                com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser().getUid() : null;
+        boolean isOwnPost = currentUserId != null && currentUserId.equals(post.getUserId());
+        
+        if (isOwnPost) {
+            // Show Edit and Delete options for own posts
+            popupMenu.getMenu().add(0, 1, 0, "Edit");
+            popupMenu.getMenu().add(0, 2, 1, "Delete");
+        } else {
+            // Show Report option for other users' posts
+            popupMenu.getMenu().add(0, 3, 0, "Report");
+        }
+        
+        popupMenu.setOnMenuItemClickListener(item -> {
+            int itemId = item.getItemId();
+            if (itemId == 1) {
+                // Edit
+                showEditDialog(post);
+                return true;
+            } else if (itemId == 2) {
+                // Delete
+                showDeleteConfirmation(post);
+                return true;
+            } else if (itemId == 3) {
+                // Report
+                Toast.makeText(this, "Report functionality coming soon", Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            return false;
+        });
+        
+        popupMenu.show();
+    }
+    
+    private void showEditDialog(Post post) {
+        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
+        builder.setTitle("Edit Post");
+        
+        // Create EditText for caption
+        final android.widget.EditText input = new android.widget.EditText(this);
+        input.setText(post.getCaption());
+        input.setHint("Enter new caption");
+        input.setPadding(50, 30, 50, 30);
+        builder.setView(input);
+        
+        builder.setPositiveButton("Save", (dialog, which) -> {
+            String newCaption = input.getText().toString().trim();
+            updatePostCaption(post, newCaption);
+        });
+        
+        builder.setNegativeButton("Cancel", (dialog, which) -> dialog.cancel());
+        
+        builder.show();
+    }
+    
+    private void showDeleteConfirmation(Post post) {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Delete Post")
+                .setMessage("Are you sure you want to delete this post? This action cannot be undone.")
+                .setPositiveButton("Delete", (dialog, which) -> {
+                    deletePost(post);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+    
+    private void updatePostCaption(Post post, String newCaption) {
+        if (post.getPostId() == null) return;
+        
+        postRepository.updatePostCaption(post.getPostId(), newCaption)
+                .addOnSuccessListener(aVoid -> {
+                    // Update local post object
+                    post.setCaption(newCaption);
+                    post.setEdited(true);
+                    currentPost = post;
+                    
+                    // Refresh display
+                    displayPost(post);
+                    
+                    Toast.makeText(this, "Post updated successfully", Toast.LENGTH_SHORT).show();
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error updating post", e);
+                    Toast.makeText(this, "Failed to update post: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
+    }
+    
+    private void deletePost(Post post) {
+        if (post.getPostId() == null || post.getUserId() == null) return;
+        
+        Toast.makeText(this, "Deleting post...", Toast.LENGTH_SHORT).show();
+        
+        postRepository.deletePost(post.getPostId(), post.getUserId())
+                .addOnSuccessListener(aVoid -> {
+                    Toast.makeText(this, "Post deleted successfully", Toast.LENGTH_SHORT).show();
+                    // Close activity after successful deletion
+                    finish();
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error deleting post", e);
+                    Toast.makeText(this, "Failed to delete post: " + e.getMessage(), Toast.LENGTH_SHORT).show();
                 });
     }
     
