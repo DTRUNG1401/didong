@@ -43,7 +43,8 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         void onUsernameClick(Post post);
         void onAvatarClick(Post post);
         void onLoadComments(Post post, CommentLoadCallback callback);
-        void onSendComment(Post post, String commentText, CommentSendCallback callback);
+        void onSendComment(Post post, String commentText, String parentCommentId, CommentSendCallback callback);
+        void onLoadReplies(Comment comment, CommentAdapter.ReplyLoadCallback callback);
     }
     
     public interface CommentLoadCallback {
@@ -111,6 +112,10 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         private ProgressBar pbComments;
         private TextInputEditText etComment;
         private MaterialButton btnSendComment;
+        private View replyIndicator;
+        private TextView tvReplyingTo;
+        private ImageButton btnCancelReply;
+        private Comment replyingToComment; // Track which comment we're replying to
         
         public PostViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -137,6 +142,9 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             pbComments = itemView.findViewById(R.id.pbComments);
             etComment = itemView.findViewById(R.id.etComment);
             btnSendComment = itemView.findViewById(R.id.btnSendComment);
+            replyIndicator = itemView.findViewById(R.id.replyIndicator);
+            tvReplyingTo = itemView.findViewById(R.id.tvReplyingTo);
+            btnCancelReply = itemView.findViewById(R.id.btnCancelReply);
         }
         
         public void bind(Post post) {
@@ -314,11 +322,14 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 }
                 
                 btnSendComment.setEnabled(false);
-                listener.onSendComment(post, commentText, new CommentSendCallback() {
+                String parentCommentId = replyingToComment != null ? replyingToComment.getCommentId() : null;
+                
+                listener.onSendComment(post, commentText, parentCommentId, new CommentSendCallback() {
                     @Override
                     public void onCommentSent() {
                         etComment.setText("");
                         btnSendComment.setEnabled(false);
+                        cancelReply();
                         // Clear cache and reload comments
                         commentsCache.remove(post.getPostId());
                         loadCommentsForPost(post);
@@ -334,6 +345,29 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     }
                 });
             });
+            
+            // Cancel reply button
+            if (btnCancelReply != null) {
+                btnCancelReply.setOnClickListener(v -> cancelReply());
+            }
+        }
+        
+        private void cancelReply() {
+            replyingToComment = null;
+            if (replyIndicator != null) {
+                replyIndicator.setVisibility(View.GONE);
+            }
+        }
+        
+        private void startReplyMode(Comment comment) {
+            replyingToComment = comment;
+            if (replyIndicator != null && tvReplyingTo != null) {
+                replyIndicator.setVisibility(View.VISIBLE);
+                tvReplyingTo.setText("Replying to @" + (comment.getUsername() != null ? comment.getUsername() : "user"));
+            }
+            if (etComment != null) {
+                etComment.requestFocus();
+            }
         }
         
         private void toggleCommentSection(Post post) {
@@ -392,8 +426,30 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 rvComments.setVisibility(View.VISIBLE);
                 tvNoComments.setVisibility(View.GONE);
                 
-                // Setup adapter
-                CommentAdapter commentAdapter = new CommentAdapter(comments, null);
+                // Setup adapter with interaction listener
+                CommentAdapter commentAdapter = new CommentAdapter(comments, new CommentAdapter.CommentInteractionListener() {
+                    @Override
+                    public void onLikeClick(Comment comment, int position) {
+                        // Handle like comment - delegate to main listener if needed
+                    }
+                    
+                    @Override
+                    public void onReplyClick(Comment comment) {
+                        startReplyMode(comment);
+                    }
+                    
+                    @Override
+                    public void onUserClick(String userId) {
+                        // Handle user click - delegate to main listener if needed
+                    }
+                    
+                    @Override
+                    public void onLoadReplies(Comment comment, CommentAdapter.ReplyLoadCallback callback) {
+                        if (listener != null) {
+                            listener.onLoadReplies(comment, callback);
+                        }
+                    }
+                });
                 rvComments.setLayoutManager(new LinearLayoutManager(itemView.getContext()));
                 rvComments.setAdapter(commentAdapter);
             }

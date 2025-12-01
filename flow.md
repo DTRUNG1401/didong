@@ -115,11 +115,19 @@
 
 - [x] Like/Unlike bài viết - Đã implement trong HomeFragment với optimistic update và realtime sync. Đã sửa bug check liked posts khi reload (đặc biệt là posts của chính user).
 - [x] Hiển thị số lượng likes - Đã hiển thị trong PostAdapter với format "X likes"
-- [ ] Comment bài viết:
+- [x] Comment bài viết:
   - [x] Tạo Comment model và CommentRepository - Đã có đầy đủ methods: getPostComments, getCommentReplies, addComment, deleteComment, likeComment, unlikeComment
-  - [ ] Tạo màn hình comment (CommentActivity) - Chưa có UI, cần tạo Activity + Adapter + Layout
-  - [ ] Hiển thị danh sách comments - Chưa có
-  - [ ] Reply comment - Repository đã hỗ trợ, chưa có UI
+  - [x] Tạo comment section trong post item - Comment section có thể expand/collapse ngay dưới bài viết, không cần mở Activity riêng
+  - [x] Hiển thị danh sách comments - Đã hiển thị trong RecyclerView với CommentAdapter
+  - [x] Post comment - Đã có input field và nút Post, tự động update comment count
+  - [x] Reply comment - Đã implement đầy đủ:
+    - Reply mode với indicator hiển thị "Replying to @username"
+    - Nút Cancel reply để hủy reply mode
+    - Load và hiển thị replies khi click "View X replies"
+    - Tự động update replyCount trong parent comment
+    - Nested RecyclerView để hiển thị replies dưới comment gốc
+  - [x] Like/Unlike comment - Đã có trong CommentAdapter với optimistic update
+  - [x] Firestore indexes - Đã tạo firestore.indexes.json với composite indexes cần thiết (postId+createdAt, parentCommentId+createdAt, userId+commentId)
 - [x] Share bài viết - Đã implement với Android Share Intent, tự động update shareCount trong Firestore
 - [x] Bookmark/Save posts - Đã implement savePost/unsavePost methods trong PostRepository. Đã tích hợp vào HomeFragment với optimistic update. Đã thêm isSaved vào Post model. Đã có SavedPostsFragment để xem saved posts.
 - [ ] Xem chi tiết bài viết - Chưa có PostDetailActivity riêng (hiện đang dùng feed list view)

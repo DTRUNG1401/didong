@@ -379,7 +379,7 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
     }
     
     @Override
-    public void onSendComment(Post post, String commentText, PostAdapter.CommentSendCallback callback) {
+    public void onSendComment(Post post, String commentText, String parentCommentId, PostAdapter.CommentSendCallback callback) {
         if (post.getPostId() == null) {
             callback.onError("Post ID not found");
             Toast.makeText(getContext(), "Post ID not found", Toast.LENGTH_SHORT).show();
@@ -389,9 +389,10 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
         com.example.friendzy.repositories.CommentRepository commentRepository = 
             new com.example.friendzy.repositories.CommentRepository();
         
-        commentRepository.addComment(post.getPostId(), commentText, null)
+        commentRepository.addComment(post.getPostId(), commentText, parentCommentId)
             .addOnSuccessListener(commentId -> {
-                Toast.makeText(getContext(), "Comment posted", Toast.LENGTH_SHORT).show();
+                String message = parentCommentId != null ? "Reply posted" : "Comment posted";
+                Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
                 
                 // Update comment count in post
                 post.setCommentCount(post.getCommentCount() + 1);
@@ -409,6 +410,30 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
                 Toast.makeText(getContext(), "Failed to post comment", Toast.LENGTH_SHORT).show();
                 if (callback != null) {
                     callback.onError("Failed to post comment");
+                }
+            });
+    }
+    
+    @Override
+    public void onLoadReplies(com.example.friendzy.models.Comment comment, com.example.friendzy.adapters.CommentAdapter.ReplyLoadCallback callback) {
+        if (comment.getCommentId() == null) {
+            callback.onError("Comment ID not found");
+            return;
+        }
+        
+        com.example.friendzy.repositories.CommentRepository commentRepository = 
+            new com.example.friendzy.repositories.CommentRepository();
+        
+        commentRepository.getCommentReplies(comment.getCommentId(), 20)
+            .addOnSuccessListener(replies -> {
+                if (callback != null) {
+                    callback.onRepliesLoaded(replies);
+                }
+            })
+            .addOnFailureListener(e -> {
+                Log.e(TAG, "Error loading replies", e);
+                if (callback != null) {
+                    callback.onError("Failed to load replies");
                 }
             });
     }

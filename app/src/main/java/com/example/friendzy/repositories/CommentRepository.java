@@ -230,15 +230,31 @@ public class CommentRepository {
                                 }
                                 
                                 // Update comment count in post
-                                return firestore.collection("posts")
+                                Task<Void> postUpdateTask = firestore.collection("posts")
                                         .document(postId)
-                                        .update("commentCount", com.google.firebase.firestore.FieldValue.increment(1))
-                                        .continueWith(updateTask -> {
-                                            if (!updateTask.isSuccessful()) {
-                                                Log.e(TAG, "Error updating comment count", updateTask.getException());
-                                            }
-                                            return commentId;
-                                        });
+                                        .update("commentCount", com.google.firebase.firestore.FieldValue.increment(1));
+                                
+                                // If this is a reply, also update replyCount in parent comment
+                                if (parentCommentId != null && !parentCommentId.isEmpty()) {
+                                    Task<Void> replyCountTask = firestore.collection(COLLECTION_COMMENTS)
+                                            .document(parentCommentId)
+                                            .update("replyCount", com.google.firebase.firestore.FieldValue.increment(1));
+                                    
+                                    return Tasks.whenAll(postUpdateTask, replyCountTask)
+                                            .continueWith(allTasks -> {
+                                                if (!allTasks.isSuccessful()) {
+                                                    Log.e(TAG, "Error updating counts", allTasks.getException());
+                                                }
+                                                return commentId;
+                                            });
+                                } else {
+                                    return postUpdateTask.continueWith(updateTask -> {
+                                        if (!updateTask.isSuccessful()) {
+                                            Log.e(TAG, "Error updating comment count", updateTask.getException());
+                                        }
+                                        return commentId;
+                                    });
+                                }
                             });
                 });
     }

@@ -28,10 +28,16 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
     private List<Comment> comments;
     private CommentInteractionListener listener;
     private Context context;
+    private boolean isReplyAdapter; // Flag to indicate if this is a reply adapter
     
     public CommentAdapter(List<Comment> comments, CommentInteractionListener listener) {
+        this(comments, listener, false);
+    }
+    
+    public CommentAdapter(List<Comment> comments, CommentInteractionListener listener, boolean isReplyAdapter) {
         this.comments = comments != null ? comments : new ArrayList<>();
         this.listener = listener;
+        this.isReplyAdapter = isReplyAdapter;
     }
     
     @NonNull
@@ -100,8 +106,9 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             
             // Setup replies RecyclerView
             rvReplies.setLayoutManager(new LinearLayoutManager(itemView.getContext()));
-            repliesAdapter = new CommentAdapter(new ArrayList<>(), listener);
+            repliesAdapter = new CommentAdapter(new ArrayList<>(), listener, true); // true = isReplyAdapter
             rvReplies.setAdapter(repliesAdapter);
+            rvReplies.setNestedScrollingEnabled(false);
         }
         
         public void bind(Comment comment) {
@@ -164,18 +171,68 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
                 }
             });
             
-            // Reply button
-            tvReply.setOnClickListener(v -> {
-                if (listener != null) {
-                    listener.onReplyClick(comment);
+            // Reply button - only show for top-level comments
+            if (!isReplyAdapter) {
+                tvReply.setVisibility(View.VISIBLE);
+                tvReply.setOnClickListener(v -> {
+                    if (listener != null) {
+                        listener.onReplyClick(comment);
+                    }
+                });
+            } else {
+                tvReply.setVisibility(View.GONE);
+            }
+            
+            // View replies - only show for top-level comments with replies
+            if (!isReplyAdapter && comment.getReplyCount() > 0) {
+                tvViewReplies.setVisibility(View.VISIBLE);
+                String repliesText = comment.getReplyCount() == 1 
+                    ? "View 1 reply" 
+                    : "View " + comment.getReplyCount() + " replies";
+                tvViewReplies.setText(repliesText);
+                
+                tvViewReplies.setOnClickListener(v -> {
+                    if (rvReplies.getVisibility() == View.VISIBLE) {
+                        // Collapse replies
+                        rvReplies.setVisibility(View.GONE);
+                        tvViewReplies.setText(repliesText);
+                    } else {
+                        // Expand and load replies
+                        loadReplies(comment);
+                    }
+                });
+            } else {
+                tvViewReplies.setVisibility(View.GONE);
+                rvReplies.setVisibility(View.GONE);
+            }
+        }
+        
+        private void loadReplies(Comment comment) {
+            if (listener == null || comment.getCommentId() == null) {
+                return;
+            }
+            
+            // Show loading state
+            tvViewReplies.setText("Loading replies...");
+            
+            // Load replies through listener
+            listener.onLoadReplies(comment, new ReplyLoadCallback() {
+                @Override
+                public void onRepliesLoaded(List<Comment> replies) {
+                    if (replies != null && !replies.isEmpty()) {
+                        repliesAdapter.updateComments(replies);
+                        rvReplies.setVisibility(View.VISIBLE);
+                        tvViewReplies.setText("Hide replies");
+                    } else {
+                        tvViewReplies.setText("No replies");
+                    }
+                }
+                
+                @Override
+                public void onError(String error) {
+                    tvViewReplies.setText("Failed to load replies");
                 }
             });
-            
-            // View replies - TODO: implement loading replies
-            tvViewReplies.setVisibility(View.GONE);
-            
-            // Hide replies section for now (can be expanded later)
-            rvReplies.setVisibility(View.GONE);
         }
         
         private void updateLikeButton(boolean isLiked) {
@@ -218,5 +275,14 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
         void onLikeClick(Comment comment, int position);
         void onReplyClick(Comment comment);
         void onUserClick(String userId);
+        void onLoadReplies(Comment comment, ReplyLoadCallback callback);
+    }
+    
+    /**
+     * Callback for loading replies
+     */
+    public interface ReplyLoadCallback {
+        void onRepliesLoaded(List<Comment> replies);
+        void onError(String error);
     }
 }

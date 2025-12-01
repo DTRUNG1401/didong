@@ -17,6 +17,7 @@ public class Comment {
     private String text;
     private String parentCommentId; // null nếu là comment gốc (reply)
     private long likeCount;
+    private long replyCount; // Number of replies to this comment
     private Timestamp createdAt;
     private Timestamp updatedAt;
     private boolean isLiked; // Local state - whether current user liked this comment
@@ -53,6 +54,7 @@ public class Comment {
         comment.setText(document.getString("text"));
         comment.setParentCommentId(document.getString("parentCommentId"));
         comment.setLikeCount(document.getLong("likeCount") != null ? document.getLong("likeCount") : 0);
+        comment.setReplyCount(document.getLong("replyCount") != null ? document.getLong("replyCount") : 0);
         comment.setCreatedAt(document.getTimestamp("createdAt"));
         comment.setUpdatedAt(document.getTimestamp("updatedAt"));
         
@@ -70,6 +72,7 @@ public class Comment {
         map.put("text", text != null ? text : "");
         map.put("parentCommentId", parentCommentId != null ? parentCommentId : "");
         map.put("likeCount", likeCount);
+        map.put("replyCount", replyCount);
         map.put("createdAt", createdAt != null ? createdAt : Timestamp.now());
         map.put("updatedAt", Timestamp.now());
         return map;
@@ -138,6 +141,14 @@ public class Comment {
     
     public void setLikeCount(long likeCount) {
         this.likeCount = likeCount;
+    }
+    
+    public long getReplyCount() {
+        return replyCount;
+    }
+    
+    public void setReplyCount(long replyCount) {
+        this.replyCount = replyCount;
     }
     
     public Timestamp getCreatedAt() {

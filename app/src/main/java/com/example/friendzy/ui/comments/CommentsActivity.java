@@ -345,6 +345,27 @@ public class CommentsActivity extends AppCompatActivity implements CommentAdapte
         startActivity(intent);
     }
     
+    @Override
+    public void onLoadReplies(Comment comment, CommentAdapter.ReplyLoadCallback callback) {
+        if (comment.getCommentId() == null) {
+            callback.onError("Comment ID not found");
+            return;
+        }
+        
+        commentRepository.getCommentReplies(comment.getCommentId(), 20)
+            .addOnSuccessListener(replies -> {
+                if (callback != null) {
+                    callback.onRepliesLoaded(replies);
+                }
+            })
+            .addOnFailureListener(e -> {
+                Log.e(TAG, "Error loading replies", e);
+                if (callback != null) {
+                    callback.onError("Failed to load replies");
+                }
+            });
+    }
+    
     /**
      * Create intent to open CommentsActivity
      */
