@@ -2,6 +2,7 @@ package com.example.friendzy.ui.post;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -13,6 +14,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.friendzy.R;
@@ -48,6 +50,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
     private List<Comment> comments;
     
     private String postId;
+    private Post currentPost;
     private Comment replyingToComment;
     
     @Override
@@ -78,14 +81,15 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
     
     private void initViews() {
         toolbar = findViewById(R.id.toolbar);
-        rvComments = findViewById(R.id.rvComments);
-        pbComments = findViewById(R.id.pbComments);
-        tvNoComments = findViewById(R.id.tvNoComments);
-        etComment = findViewById(R.id.etComment);
-        btnSendComment = findViewById(R.id.btnSendComment);
-        replyIndicator = findViewById(R.id.replyIndicator);
-        tvReplyingTo = findViewById(R.id.tvReplyingTo);
-        btnCancelReply = findViewById(R.id.btnCancelReply);
+        // Use dedicated IDs from activity_post_detail to avoid conflicts with included item_post layout
+        rvComments = findViewById(R.id.rvDetailComments);
+        pbComments = findViewById(R.id.pbDetailComments);
+        tvNoComments = findViewById(R.id.tvDetailNoComments);
+        etComment = findViewById(R.id.etDetailComment);
+        btnSendComment = findViewById(R.id.btnDetailSendComment);
+        replyIndicator = findViewById(R.id.replyIndicatorDetail);
+        tvReplyingTo = findViewById(R.id.tvReplyingToDetail);
+        btnCancelReply = findViewById(R.id.btnCancelReplyDetail);
     }
     
     private void setupToolbar() {
@@ -136,6 +140,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         postRepository.getPost(postId)
                 .addOnSuccessListener(post -> {
                     if (post != null) {
+                        currentPost = post;
                         displayPost(post);
                     } else {
                         Toast.makeText(this, "Post not found", Toast.LENGTH_SHORT).show();
@@ -164,12 +169,13 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         View captionLayoutNoImage = postContent.findViewById(R.id.captionLayoutNoImage);
         View captionLayoutWithImage = postContent.findViewById(R.id.captionLayoutWithImage);
         TextView tvTimeAgo = postContent.findViewById(R.id.tvTimeAgo);
+        ImageButton btnLike = postContent.findViewById(R.id.btnLike);
+        ImageButton btnSave = postContent.findViewById(R.id.btnSave);
+        ImageButton btnShare = postContent.findViewById(R.id.btnShare);
         
-        // Hide comment section and action buttons in detail view
+        // Hide inline comment section from feed card in detail view
         View commentSection = postContent.findViewById(R.id.commentSection);
-        View actionsLayout = postContent.findViewById(R.id.actionsLayout);
         if (commentSection != null) commentSection.setVisibility(View.GONE);
-        if (actionsLayout != null) actionsLayout.setVisibility(View.GONE);
         
         // Set username
         if (tvUsername != null) {
@@ -202,13 +208,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         
         // Set likes count
         if (tvLikesCount != null) {
-            long likes = post.getLikeCount();
-            if (likes == 0) {
-                tvLikesCount.setVisibility(View.GONE);
-            } else {
-                tvLikesCount.setVisibility(View.VISIBLE);
-                tvLikesCount.setText(likes + (likes == 1 ? " like" : " likes"));
-            }
+            updateLikesCountText(tvLikesCount, post.getLikeCount());
         }
         
         // Set caption
@@ -231,6 +231,21 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         if (tvTimeAgo != null && post.getCreatedAt() != null) {
             tvTimeAgo.setText(getTimeAgo(post.getCreatedAt().toDate()));
         }
+
+        // Setup like/save/share actions for detail view
+        if (btnLike != null) {
+            updateLikeButton(btnLike, post.isLiked());
+            btnLike.setOnClickListener(v -> handleLikeClick(btnLike, tvLikesCount));
+        }
+
+        if (btnSave != null) {
+            updateBookmarkButton(btnSave, post.isSaved());
+            btnSave.setOnClickListener(v -> handleSaveClick(btnSave));
+        }
+
+        if (btnShare != null) {
+            btnShare.setOnClickListener(v -> handleShareClick());
+        }
     }
     
     private String getTimeAgo(java.util.Date date) {
@@ -250,6 +265,131 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
             return hours + (hours == 1 ? " hour ago" : " hours ago");
         } else {
             return days + (days == 1 ? " day ago" : " days ago");
+        }
+    }
+
+    private void updateLikesCountText(TextView tvLikesCount, long likes) {
+        if (tvLikesCount == null) return;
+        if (likes <= 0) {
+            tvLikesCount.setVisibility(View.GONE);
+        } else {
+            tvLikesCount.setVisibility(View.VISIBLE);
+            tvLikesCount.setText(likes + (likes == 1 ? " like" : " likes"));
+        }
+    }
+
+    private void updateLikeButton(ImageButton btnLike, boolean isLiked) {
+        if (btnLike == null) return;
+        if (isLiked) {
+            btnLike.setImageResource(R.drawable.ic_heart_filled);
+            btnLike.clearColorFilter();
+        } else {
+            btnLike.setImageResource(R.drawable.ic_heart_outline);
+            btnLike.setColorFilter(ContextCompat.getColor(this, R.color.text_primary));
+        }
+    }
+
+    private void updateBookmarkButton(ImageButton btnSave, boolean isSaved) {
+        if (btnSave == null) return;
+        if (isSaved) {
+            btnSave.setImageResource(R.drawable.ic_bookmark_filled);
+        } else {
+            btnSave.setImageResource(R.drawable.ic_bookmark_outline);
+        }
+        btnSave.setColorFilter(ContextCompat.getColor(this, R.color.text_primary));
+    }
+
+    private void handleLikeClick(ImageButton btnLike, TextView tvLikesCount) {
+        if (currentPost == null || currentPost.getPostId() == null) return;
+
+        boolean currentlyLiked = currentPost.isLiked();
+
+        // Optimistic update
+        currentPost.setLiked(!currentlyLiked);
+        long newLikeCount = currentlyLiked
+                ? currentPost.getLikeCount() - 1
+                : currentPost.getLikeCount() + 1;
+        currentPost.setLikeCount(Math.max(0, newLikeCount));
+
+        updateLikeButton(btnLike, currentPost.isLiked());
+        updateLikesCountText(tvLikesCount, currentPost.getLikeCount());
+
+        // Perform actual like/unlike
+        (currentlyLiked ? postRepository.unlikePost(currentPost.getPostId())
+                        : postRepository.likePost(currentPost.getPostId()))
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error liking/unliking post", e);
+                    // Revert on failure
+                    currentPost.setLiked(currentlyLiked);
+                    long revertedCount = currentlyLiked
+                            ? currentPost.getLikeCount() + 1
+                            : currentPost.getLikeCount() - 1;
+                    currentPost.setLikeCount(Math.max(0, revertedCount));
+                    updateLikeButton(btnLike, currentPost.isLiked());
+                    updateLikesCountText(tvLikesCount, currentPost.getLikeCount());
+                    Toast.makeText(this, "Failed to update like", Toast.LENGTH_SHORT).show();
+                });
+    }
+
+    private void handleSaveClick(ImageButton btnSave) {
+        if (currentPost == null || currentPost.getPostId() == null) return;
+
+        boolean currentlySaved = currentPost.isSaved();
+
+        // Optimistic update
+        currentPost.setSaved(!currentlySaved);
+        updateBookmarkButton(btnSave, currentPost.isSaved());
+
+        (currentlySaved ? postRepository.unsavePost(currentPost.getPostId())
+                        : postRepository.savePost(currentPost.getPostId()))
+                .addOnSuccessListener(aVoid -> {
+                    String message = currentlySaved ? "Post removed from saved" : "Post saved";
+                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error saving/unsaving post", e);
+                    // Revert
+                    currentPost.setSaved(currentlySaved);
+                    updateBookmarkButton(btnSave, currentPost.isSaved());
+                    Toast.makeText(this, "Failed to update saved state", Toast.LENGTH_SHORT).show();
+                });
+    }
+
+    private void handleShareClick() {
+        if (currentPost == null) return;
+
+        Intent shareIntent = new Intent(Intent.ACTION_SEND);
+        shareIntent.setType("text/plain");
+
+        StringBuilder shareText = new StringBuilder();
+        if (currentPost.getCaption() != null && !currentPost.getCaption().isEmpty()) {
+            shareText.append(currentPost.getCaption());
+        }
+        if (currentPost.hasImages() && currentPost.getImageUrls() != null && !currentPost.getImageUrls().isEmpty()) {
+            if (shareText.length() > 0) shareText.append("\n\n");
+            shareText.append(currentPost.getImageUrls().get(0));
+        }
+        if (currentPost.hasVideo() && currentPost.getVideoUrl() != null && !currentPost.getVideoUrl().isEmpty()) {
+            if (shareText.length() > 0) shareText.append("\n\n");
+            shareText.append(currentPost.getVideoUrl());
+        }
+
+        shareIntent.putExtra(Intent.EXTRA_TEXT, shareText.toString());
+        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Check out this post from " + currentPost.getUsername());
+
+        try {
+            startActivity(Intent.createChooser(shareIntent, "Share post"));
+        } catch (Exception e) {
+            Log.e(TAG, "Error sharing post", e);
+            Toast.makeText(this, "Error sharing post", Toast.LENGTH_SHORT).show();
+        }
+
+        // Update share count async
+        if (currentPost.getPostId() != null) {
+            postRepository.getFirestore().collection("posts")
+                    .document(currentPost.getPostId())
+                    .update("shareCount", com.google.firebase.firestore.FieldValue.increment(1))
+                    .addOnFailureListener(e -> Log.e(TAG, "Error updating share count", e));
         }
     }
     

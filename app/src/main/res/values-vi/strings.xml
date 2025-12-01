@@ -74,7 +74,8 @@
     <!-- Post Item -->
     <string name="likes">lượt thích</string>
     <string name="like">lượt thích</string>
-    <string name="view_all_comments">Xem tất cả %d bình luận</string>
+    <!-- %1$d để Android format số bình luận, tránh hiển thị thô %d -->
+    <string name="view_all_comments">Xem tất cả %1$d bình luận</string>
     <string name="view_one_comment">Xem 1 bình luận</string>
     <string name="hours_ago">giờ trước</string>
     <string name="hour_ago">giờ trước</string>

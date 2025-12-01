@@ -27,6 +27,8 @@
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingBottom="72dp"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <LinearLayout
@@ -59,15 +61,17 @@
 
             <!-- Comments List -->
             <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rvComments"
+                android:id="@+id/rvDetailComments"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:minHeight="100dp"
-                android:nestedScrollingEnabled="false" />
+                android:nestedScrollingEnabled="false"
+                android:clipToPadding="false"
+                android:paddingBottom="16dp" />
 
             <!-- Empty State -->
             <TextView
-                android:id="@+id/tvNoComments"
+                android:id="@+id/tvDetailNoComments"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="No comments yet. Be the first to comment!"
@@ -79,7 +83,7 @@
 
             <!-- Loading -->
             <ProgressBar
-                android:id="@+id/pbComments"
+                android:id="@+id/pbDetailComments"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
@@ -101,7 +105,7 @@
 
         <!-- Reply Indicator -->
         <LinearLayout
-            android:id="@+id/replyIndicator"
+            android:id="@+id/replyIndicatorDetail"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
@@ -111,7 +115,7 @@
             android:visibility="gone">
 
             <TextView
-                android:id="@+id/tvReplyingTo"
+                android:id="@+id/tvReplyingToDetail"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -121,7 +125,7 @@
                 android:textStyle="italic" />
 
             <ImageButton
-                android:id="@+id/btnCancelReply"
+                android:id="@+id/btnCancelReplyDetail"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
@@ -140,7 +144,7 @@
             android:gravity="center_vertical">
 
             <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/etComment"
+                android:id="@+id/etDetailComment"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -152,7 +156,7 @@
                 android:inputType="textCapSentences|textMultiLine" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnSendComment"
+                android:id="@+id/btnDetailSendComment"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
