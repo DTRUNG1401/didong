@@ -151,11 +151,12 @@ public class CommentRepository {
     }
     
     /**
-     * Lấy danh sách replies của một comment
+     * Lấy danh sách replies của một comment (bao gồm cả nested replies)
+     * Query theo rootCommentId để lấy tất cả replies trong thread
      */
-    public Task<List<Comment>> getCommentReplies(String parentCommentId, int limit) {
+    public Task<List<Comment>> getCommentReplies(String rootCommentId, int limit) {
         return firestore.collection(COLLECTION_COMMENTS)
-                .whereEqualTo("parentCommentId", parentCommentId)
+                .whereEqualTo("rootCommentId", rootCommentId)
                 .orderBy("createdAt", Query.Direction.ASCENDING)
                 .limit(limit)
                 .get()
@@ -206,24 +207,61 @@ public class CommentRepository {
                     
                     com.example.friendzy.models.User user = userTask.getResult();
                     
-                    // Create comment
-                    Comment comment = new Comment();
-                    comment.setPostId(postId);
-                    comment.setUserId(userId);
-                    comment.setUsername(user.getUsername());
-                    comment.setUserAvatarUrl(user.getAvatarUrl());
-                    comment.setText(text);
-                    comment.setParentCommentId(parentCommentId != null ? parentCommentId : "");
-                    comment.setCreatedAt(Timestamp.now());
-                    comment.setUpdatedAt(Timestamp.now());
-                    
-                    // Add to Firestore
-                    DocumentReference docRef = firestore.collection(COLLECTION_COMMENTS).document();
-                    String commentId = docRef.getId();
-                    comment.setCommentId(commentId);
-                    
-                    Map<String, Object> commentData = comment.toMap();
-                    return docRef.set(commentData)
+                    // If this is a reply, get parent comment to determine rootCommentId and parentUsername
+                    if (parentCommentId != null && !parentCommentId.isEmpty()) {
+                        return firestore.collection(COLLECTION_COMMENTS)
+                                .document(parentCommentId)
+                                .get()
+                                .continueWithTask(parentTask -> {
+                                    String rootCommentId = null;
+                                    String parentUsername = null;
+                                    
+                                    if (parentTask.isSuccessful() && parentTask.getResult() != null) {
+                                        DocumentSnapshot parentDoc = parentTask.getResult();
+                                        // If parent has rootCommentId, use it; otherwise parent is the root
+                                        String parentRoot = parentDoc.getString("rootCommentId");
+                                        rootCommentId = (parentRoot != null && !parentRoot.isEmpty()) 
+                                            ? parentRoot 
+                                            : parentCommentId;
+                                        
+                                        // Get parent username
+                                        parentUsername = parentDoc.getString("username");
+                                    }
+                                    
+                                    return createAndSaveComment(postId, userId, user, text, parentCommentId, parentUsername, rootCommentId);
+                                });
+                    } else {
+                        // Top-level comment, no rootCommentId or parentUsername
+                        return createAndSaveComment(postId, userId, user, text, null, null, null);
+                    }
+                });
+    }
+    
+    /**
+     * Helper method to create and save comment
+     */
+    private Task<String> createAndSaveComment(String postId, String userId, com.example.friendzy.models.User user, 
+                                               String text, String parentCommentId, String parentUsername, String rootCommentId) {
+        // Create comment
+        Comment comment = new Comment();
+        comment.setPostId(postId);
+        comment.setUserId(userId);
+        comment.setUsername(user.getUsername());
+        comment.setUserAvatarUrl(user.getAvatarUrl());
+        comment.setText(text);
+        comment.setParentCommentId(parentCommentId != null ? parentCommentId : "");
+        comment.setParentUsername(parentUsername != null ? parentUsername : "");
+        comment.setRootCommentId(rootCommentId != null ? rootCommentId : "");
+        comment.setCreatedAt(Timestamp.now());
+        comment.setUpdatedAt(Timestamp.now());
+        
+        // Add to Firestore
+        DocumentReference docRef = firestore.collection(COLLECTION_COMMENTS).document();
+        String commentId = docRef.getId();
+        comment.setCommentId(commentId);
+        
+        Map<String, Object> commentData = comment.toMap();
+        return docRef.set(commentData)
                             .continueWithTask(setTask -> {
                                 if (!setTask.isSuccessful()) {
                                     throw setTask.getException();
@@ -234,10 +272,10 @@ public class CommentRepository {
                                         .document(postId)
                                         .update("commentCount", com.google.firebase.firestore.FieldValue.increment(1));
                                 
-                                // If this is a reply, also update replyCount in parent comment
-                                if (parentCommentId != null && !parentCommentId.isEmpty()) {
+                                // If this is a reply, update replyCount in root comment (not parent)
+                                if (rootCommentId != null && !rootCommentId.isEmpty()) {
                                     Task<Void> replyCountTask = firestore.collection(COLLECTION_COMMENTS)
-                                            .document(parentCommentId)
+                                            .document(rootCommentId)
                                             .update("replyCount", com.google.firebase.firestore.FieldValue.increment(1));
                                     
                                     return Tasks.whenAll(postUpdateTask, replyCountTask)
@@ -256,7 +294,6 @@ public class CommentRepository {
                                     });
                                 }
                             });
-                });
     }
     
     /**

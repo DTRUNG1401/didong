@@ -116,11 +116,35 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
                 return;
             }
             
-            // Username
-            tvUsername.setText(comment.getUsername() != null ? comment.getUsername() : "Unknown");
+            // Add very small indent for nested replies (8dp)
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) itemView.getLayoutParams();
+            if (isReplyAdapter) {
+                // Nested reply - add very small left margin (8dp)
+                params.leftMargin = (int) (8 * itemView.getContext().getResources().getDisplayMetrics().density);
+            } else {
+                params.leftMargin = 0;
+            }
+            itemView.setLayoutParams(params);
             
-            // Comment text
-            tvCommentText.setText(comment.getText() != null ? comment.getText() : "");
+            // Username - for nested replies, show "username trả lời parent_username"
+            if (isReplyAdapter && comment.getParentUsername() != null && !comment.getParentUsername().isEmpty()) {
+                // Format: "username trả lời parent_username"
+                String usernameText = comment.getUsername() + " trả lời " + comment.getParentUsername();
+                tvUsername.setText(usernameText);
+            } else {
+                // Normal comment - just show username
+                tvUsername.setText(comment.getUsername() != null ? comment.getUsername() : "Unknown");
+            }
+            
+            // Comment text - always show the actual comment content
+            String commentText = comment.getText() != null ? comment.getText() : "";
+            Log.d(TAG, "Comment text: '" + commentText + "' for comment by " + comment.getUsername());
+            tvCommentText.setText(commentText);
+            
+            // Make sure text view is visible
+            if (tvCommentText != null) {
+                tvCommentText.setVisibility(View.VISIBLE);
+            }
             
             // Time
             if (comment.getCreatedAt() != null) {
@@ -171,17 +195,13 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
                 }
             });
             
-            // Reply button - only show for top-level comments
-            if (!isReplyAdapter) {
-                tvReply.setVisibility(View.VISIBLE);
-                tvReply.setOnClickListener(v -> {
-                    if (listener != null) {
-                        listener.onReplyClick(comment);
-                    }
-                });
-            } else {
-                tvReply.setVisibility(View.GONE);
-            }
+            // Reply button - show for all comments (allow nested replies)
+            tvReply.setVisibility(View.VISIBLE);
+            tvReply.setOnClickListener(v -> {
+                if (listener != null) {
+                    listener.onReplyClick(comment);
+                }
+            });
             
             // View replies - only show for top-level comments with replies
             if (!isReplyAdapter && comment.getReplyCount() > 0) {

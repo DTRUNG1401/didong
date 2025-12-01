@@ -29,33 +29,26 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <!-- Username and Comment Text -->
-        <LinearLayout
+        <!-- Username -->
+        <TextView
+            android:id="@+id/tvUsername"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="username"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_primary"
+            android:layout_marginBottom="2dp" />
+
+        <!-- Comment Text -->
+        <TextView
+            android:id="@+id/tvCommentText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="4dp">
-
-            <TextView
-                android:id="@+id/tvUsername"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="username"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary"
-                android:layout_marginEnd="8dp" />
-
-            <TextView
-                android:id="@+id/tvCommentText"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="This is a comment text"
-                android:textSize="14sp"
-                android:textColor="@color/text_primary" />
-
-        </LinearLayout>
+            android:text="This is a comment text"
+            android:textSize="14sp"
+            android:textColor="@color/text_primary"
+            android:layout_marginBottom="4dp" />
 
         <!-- Actions: Like, Reply, Time -->
         <LinearLayout

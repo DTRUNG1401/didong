@@ -120,12 +120,15 @@
   - [x] Tạo comment section trong post item - Comment section có thể expand/collapse ngay dưới bài viết, không cần mở Activity riêng
   - [x] Hiển thị danh sách comments - Đã hiển thị trong RecyclerView với CommentAdapter
   - [x] Post comment - Đã có input field và nút Post, tự động update comment count
-  - [x] Reply comment - Đã implement đầy đủ:
+  - [x] Reply comment - Đã implement đầy đủ với nested replies (nhiều cấp):
     - Reply mode với indicator hiển thị "Replying to @username"
     - Nút Cancel reply để hủy reply mode
     - Load và hiển thị replies khi click "View X replies"
-    - Tự động update replyCount trong parent comment
+    - Tự động update replyCount trong root comment (comment gốc)
     - Nested RecyclerView để hiển thị replies dưới comment gốc
+    - **Hỗ trợ reply nhiều cấp**: Có thể reply bất kỳ comment nào (kể cả reply của reply)
+    - Sử dụng rootCommentId để track comment gốc và group tất cả replies
+    - Replies được indent để dễ phân biệt cấp độ
   - [x] Like/Unlike comment - Đã có trong CommentAdapter với optimistic update
   - [x] Firestore indexes - Đã tạo firestore.indexes.json với composite indexes cần thiết (postId+createdAt, parentCommentId+createdAt, userId+commentId)
 - [x] Share bài viết - Đã implement với Android Share Intent, tự động update shareCount trong Firestore

@@ -15,7 +15,9 @@ public class Comment {
     private String username;
     private String userAvatarUrl;
     private String text;
-    private String parentCommentId; // null nếu là comment gốc (reply)
+    private String parentCommentId; // ID của comment được reply trực tiếp
+    private String parentUsername; // Username của comment được reply (để hiển thị "A trả lời B")
+    private String rootCommentId; // ID của comment gốc (top-level), null nếu đây là comment gốc
     private long likeCount;
     private long replyCount; // Number of replies to this comment
     private Timestamp createdAt;
@@ -53,6 +55,8 @@ public class Comment {
         comment.setUserAvatarUrl(document.getString("userAvatarUrl"));
         comment.setText(document.getString("text"));
         comment.setParentCommentId(document.getString("parentCommentId"));
+        comment.setParentUsername(document.getString("parentUsername"));
+        comment.setRootCommentId(document.getString("rootCommentId"));
         comment.setLikeCount(document.getLong("likeCount") != null ? document.getLong("likeCount") : 0);
         comment.setReplyCount(document.getLong("replyCount") != null ? document.getLong("replyCount") : 0);
         comment.setCreatedAt(document.getTimestamp("createdAt"));
@@ -71,6 +75,8 @@ public class Comment {
         map.put("userAvatarUrl", userAvatarUrl != null ? userAvatarUrl : "");
         map.put("text", text != null ? text : "");
         map.put("parentCommentId", parentCommentId != null ? parentCommentId : "");
+        map.put("parentUsername", parentUsername != null ? parentUsername : "");
+        map.put("rootCommentId", rootCommentId != null ? rootCommentId : "");
         map.put("likeCount", likeCount);
         map.put("replyCount", replyCount);
         map.put("createdAt", createdAt != null ? createdAt : Timestamp.now());
@@ -133,6 +139,22 @@ public class Comment {
     
     public void setParentCommentId(String parentCommentId) {
         this.parentCommentId = parentCommentId;
+    }
+    
+    public String getRootCommentId() {
+        return rootCommentId;
+    }
+    
+    public void setRootCommentId(String rootCommentId) {
+        this.rootCommentId = rootCommentId;
+    }
+    
+    public String getParentUsername() {
+        return parentUsername;
+    }
+    
+    public void setParentUsername(String parentUsername) {
+        this.parentUsername = parentUsername;
     }
     
     public long getLikeCount() {
