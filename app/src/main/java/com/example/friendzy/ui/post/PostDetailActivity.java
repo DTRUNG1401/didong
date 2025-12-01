@@ -605,24 +605,20 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
     }
     
     private void showEditDialog(Post post) {
-        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
-        builder.setTitle("Edit Post");
+        if (post.getPostId() == null) return;
         
-        // Create EditText for caption
-        final android.widget.EditText input = new android.widget.EditText(this);
-        input.setText(post.getCaption());
-        input.setHint("Enter new caption");
-        input.setPadding(50, 30, 50, 30);
-        builder.setView(input);
-        
-        builder.setPositiveButton("Save", (dialog, which) -> {
-            String newCaption = input.getText().toString().trim();
-            updatePostCaption(post, newCaption);
-        });
-        
-        builder.setNegativeButton("Cancel", (dialog, which) -> dialog.cancel());
-        
-        builder.show();
+        // Open EditPostActivity
+        Intent intent = EditPostActivity.createIntent(this, post.getPostId());
+        startActivityForResult(intent, 100); // Request code 100 for edit
+    }
+    
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @androidx.annotation.Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 100 && resultCode == RESULT_OK) {
+            // Post was edited, reload the post
+            loadPost();
+        }
     }
     
     private void showDeleteConfirmation(Post post) {
@@ -636,26 +632,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                 .show();
     }
     
-    private void updatePostCaption(Post post, String newCaption) {
-        if (post.getPostId() == null) return;
-        
-        postRepository.updatePostCaption(post.getPostId(), newCaption)
-                .addOnSuccessListener(aVoid -> {
-                    // Update local post object
-                    post.setCaption(newCaption);
-                    post.setEdited(true);
-                    currentPost = post;
-                    
-                    // Refresh display
-                    displayPost(post);
-                    
-                    Toast.makeText(this, "Post updated successfully", Toast.LENGTH_SHORT).show();
-                })
-                .addOnFailureListener(e -> {
-                    Log.e(TAG, "Error updating post", e);
-                    Toast.makeText(this, "Failed to update post: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                });
-    }
+
     
     private void deletePost(Post post) {
         if (post.getPostId() == null || post.getUserId() == null) return;

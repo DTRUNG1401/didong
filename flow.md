@@ -142,7 +142,12 @@
 
 ### Bước 3.4: Edit & Delete Post
 
-- [x] Chỉnh sửa description sau khi đăng - Đã implement với dialog edit caption, tự động update isEdited flag
+- [x] Chỉnh sửa description sau khi đăng - Đã implement với EditPostActivity, cho phép edit caption và thay đổi/xóa ảnh
+- [x] Chỉnh sửa ảnh bài viết - Đã implement với khả năng:
+  - Thay đổi ảnh (chọn ảnh mới từ gallery)
+  - Xóa ảnh (chuyển thành text-only post)
+  - Tự động compress ảnh mới trước khi upload
+  - Tự động xóa ảnh cũ từ Storage khi thay đổi
 - [x] Xóa bài viết - Đã implement với confirmation dialog, tự động xóa tất cả dữ liệu liên quan (images, videos, likes, comments, saved posts)
 - [x] Xóa comment - Đã có trong CommentRepository.deleteComment(), có thể tích hợp UI sau nếu cần
 

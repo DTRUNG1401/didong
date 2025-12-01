@@ -279,27 +279,20 @@ public class SavedPostsFragment extends Fragment implements PostAdapter.OnPostIn
 
     @Override
     public void onEditClick(Post post, int position) {
-        if (getContext() == null) return;
+        if (getContext() == null || post.getPostId() == null) return;
         
-        // Show dialog to edit caption
-        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(getContext());
-        builder.setTitle("Edit Post");
-        
-        // Create EditText for caption
-        final android.widget.EditText input = new android.widget.EditText(getContext());
-        input.setText(post.getCaption());
-        input.setHint("Enter new caption");
-        input.setPadding(50, 30, 50, 30);
-        builder.setView(input);
-        
-        builder.setPositiveButton("Save", (dialog, which) -> {
-            String newCaption = input.getText().toString().trim();
-            updatePostCaption(post, newCaption, position);
-        });
-        
-        builder.setNegativeButton("Cancel", (dialog, which) -> dialog.cancel());
-        
-        builder.show();
+        // Open EditPostActivity
+        Intent intent = com.example.friendzy.ui.post.EditPostActivity.createIntent(getContext(), post.getPostId());
+        startActivityForResult(intent, 100); // Request code 100 for edit
+    }
+    
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, @androidx.annotation.Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 100 && resultCode == android.app.Activity.RESULT_OK) {
+            // Post was edited, refresh the posts
+            refreshPosts();
+        }
     }
 
     @Override
@@ -317,22 +310,7 @@ public class SavedPostsFragment extends Fragment implements PostAdapter.OnPostIn
                 .show();
     }
 
-    private void updatePostCaption(Post post, String newCaption, int position) {
-        if (post.getPostId() == null) return;
-        
-        postRepository.updatePostCaption(post.getPostId(), newCaption)
-                .addOnSuccessListener(aVoid -> {
-                    // Update local post object
-                    post.setCaption(newCaption);
-                    post.setEdited(true);
-                    postAdapter.updatePost(position, post);
-                    Toast.makeText(getContext(), "Post updated successfully", Toast.LENGTH_SHORT).show();
-                })
-                .addOnFailureListener(e -> {
-                    android.util.Log.e("SavedPostsFragment", "Error updating post", e);
-                    Toast.makeText(getContext(), "Failed to update post: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                });
-    }
+
 
     private void deletePost(Post post, int position) {
         if (post.getPostId() == null || post.getUserId() == null) return;
