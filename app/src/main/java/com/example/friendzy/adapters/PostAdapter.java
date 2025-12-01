@@ -1,26 +1,38 @@
 package com.example.friendzy.adapters;
 
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.friendzy.R;
+import com.example.friendzy.models.Comment;
 import com.example.friendzy.models.Post;
 import com.example.friendzy.ui.profile.ProfileActivity;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.textfield.TextInputEditText;
 import com.squareup.picasso.Picasso;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder> {
     
     private List<Post> posts;
     private OnPostInteractionListener listener;
+    private Map<String, Boolean> expandedComments = new HashMap<>(); // Track which posts have expanded comments
+    private Map<String, List<Comment>> commentsCache = new HashMap<>(); // Cache comments
     
     public interface OnPostInteractionListener {
         void onLikeClick(Post post, int position);
@@ -30,6 +42,18 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         void onMoreClick(Post post);
         void onUsernameClick(Post post);
         void onAvatarClick(Post post);
+        void onLoadComments(Post post, CommentLoadCallback callback);
+        void onSendComment(Post post, String commentText, CommentSendCallback callback);
+    }
+    
+    public interface CommentLoadCallback {
+        void onCommentsLoaded(List<Comment> comments);
+        void onError(String error);
+    }
+    
+    public interface CommentSendCallback {
+        void onCommentSent();
+        void onError(String error);
     }
     
     public PostAdapter(List<Post> posts, OnPostInteractionListener listener) {
@@ -80,6 +104,14 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         private View captionLayoutNoImage, captionLayoutWithImage;
         private ImageButton btnLike, btnComment, btnShare, btnSave, btnMore;
         
+        // Comment section views
+        private View commentSection;
+        private RecyclerView rvComments;
+        private TextView tvNoComments;
+        private ProgressBar pbComments;
+        private TextInputEditText etComment;
+        private MaterialButton btnSendComment;
+        
         public PostViewHolder(@NonNull View itemView) {
             super(itemView);
             ivAvatar = itemView.findViewById(R.id.ivAvatar);
@@ -97,6 +129,14 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             btnShare = itemView.findViewById(R.id.btnShare);
             btnSave = itemView.findViewById(R.id.btnSave);
             btnMore = itemView.findViewById(R.id.btnMore);
+            
+            // Comment section
+            commentSection = itemView.findViewById(R.id.commentSection);
+            rvComments = itemView.findViewById(R.id.rvComments);
+            tvNoComments = itemView.findViewById(R.id.tvNoComments);
+            pbComments = itemView.findViewById(R.id.pbComments);
+            etComment = itemView.findViewById(R.id.etComment);
+            btnSendComment = itemView.findViewById(R.id.btnSendComment);
         }
         
         public void bind(Post post) {
@@ -200,9 +240,11 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             });
             
             btnComment.setOnClickListener(v -> {
-                if (listener != null) {
-                    listener.onCommentClick(post);
-                }
+                toggleCommentSection(post);
+            });
+            
+            tvViewComments.setOnClickListener(v -> {
+                toggleCommentSection(post);
             });
             
             btnShare.setOnClickListener(v -> {
@@ -234,6 +276,127 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     listener.onAvatarClick(post);
                 }
             });
+            
+            // Setup comment section
+            setupCommentSection(post);
+        }
+        
+        private void setupCommentSection(Post post) {
+            // Check if comment section should be expanded
+            boolean isExpanded = expandedComments.containsKey(post.getPostId()) && 
+                                expandedComments.get(post.getPostId());
+            commentSection.setVisibility(isExpanded ? View.VISIBLE : View.GONE);
+            
+            if (isExpanded) {
+                loadCommentsForPost(post);
+            }
+            
+            // Clear previous listeners to avoid duplicates
+            etComment.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    btnSendComment.setEnabled(s != null && s.toString().trim().length() > 0);
+                }
+                
+                @Override
+                public void afterTextChanged(Editable s) {}
+            });
+            
+            // Remove previous click listener and set new one
+            btnSendComment.setOnClickListener(null);
+            btnSendComment.setOnClickListener(v -> {
+                String commentText = etComment.getText() != null ? etComment.getText().toString().trim() : "";
+                if (commentText.isEmpty() || listener == null) {
+                    return;
+                }
+                
+                btnSendComment.setEnabled(false);
+                listener.onSendComment(post, commentText, new CommentSendCallback() {
+                    @Override
+                    public void onCommentSent() {
+                        etComment.setText("");
+                        btnSendComment.setEnabled(false);
+                        // Clear cache and reload comments
+                        commentsCache.remove(post.getPostId());
+                        loadCommentsForPost(post);
+                        
+                        // Update comment count
+                        post.setCommentCount(post.getCommentCount() + 1);
+                        notifyItemChanged(getAdapterPosition());
+                    }
+                    
+                    @Override
+                    public void onError(String error) {
+                        btnSendComment.setEnabled(true);
+                    }
+                });
+            });
+        }
+        
+        private void toggleCommentSection(Post post) {
+            boolean isExpanded = expandedComments.containsKey(post.getPostId()) && 
+                                expandedComments.get(post.getPostId());
+            
+            expandedComments.put(post.getPostId(), !isExpanded);
+            
+            if (!isExpanded) {
+                // Expanding - show and load comments
+                commentSection.setVisibility(View.VISIBLE);
+                loadCommentsForPost(post);
+            } else {
+                // Collapsing - hide
+                commentSection.setVisibility(View.GONE);
+            }
+        }
+        
+        private void loadCommentsForPost(Post post) {
+            if (listener == null) return;
+            
+            // Check cache first
+            if (commentsCache.containsKey(post.getPostId())) {
+                List<Comment> cachedComments = commentsCache.get(post.getPostId());
+                displayComments(cachedComments);
+                return;
+            }
+            
+            // Show loading
+            pbComments.setVisibility(View.VISIBLE);
+            rvComments.setVisibility(View.GONE);
+            tvNoComments.setVisibility(View.GONE);
+            
+            listener.onLoadComments(post, new CommentLoadCallback() {
+                @Override
+                public void onCommentsLoaded(List<Comment> comments) {
+                    pbComments.setVisibility(View.GONE);
+                    commentsCache.put(post.getPostId(), comments);
+                    displayComments(comments);
+                }
+                
+                @Override
+                public void onError(String error) {
+                    pbComments.setVisibility(View.GONE);
+                    tvNoComments.setVisibility(View.VISIBLE);
+                    tvNoComments.setText("Failed to load comments");
+                }
+            });
+        }
+        
+        private void displayComments(List<Comment> comments) {
+            if (comments == null || comments.isEmpty()) {
+                rvComments.setVisibility(View.GONE);
+                tvNoComments.setVisibility(View.VISIBLE);
+            } else {
+                rvComments.setVisibility(View.VISIBLE);
+                tvNoComments.setVisibility(View.GONE);
+                
+                // Setup adapter
+                CommentAdapter commentAdapter = new CommentAdapter(comments, null);
+                rvComments.setLayoutManager(new LinearLayoutManager(itemView.getContext()));
+                rvComments.setAdapter(commentAdapter);
+            }
         }
         
         private void updateLikeButton(boolean isLiked) {

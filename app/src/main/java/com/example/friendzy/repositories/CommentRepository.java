@@ -45,7 +45,7 @@ public class CommentRepository {
                 .orderBy("createdAt", Query.Direction.ASCENDING)
                 .limit(limit * 2) // Lấy nhiều hơn để filter
                 .get()
-                .continueWith(task -> {
+                .continueWithTask(task -> {
                     if (task.isSuccessful()) {
                         QuerySnapshot snapshot = task.getResult();
                         List<Comment> allComments = new ArrayList<>();

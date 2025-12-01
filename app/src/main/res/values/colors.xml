@@ -10,6 +10,7 @@
     <color name="accent">#FF4081</color>
     
     <!-- Background Colors -->
+    <color name="background">#FAFAFA</color>
     <color name="background_light">#FAFAFA</color>
     <color name="background_dark">#121212</color>
     

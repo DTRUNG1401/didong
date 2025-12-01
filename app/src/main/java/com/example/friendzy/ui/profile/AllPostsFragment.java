@@ -212,5 +212,71 @@ public class AllPostsFragment extends Fragment implements PostAdapter.OnPostInte
         // Navigate to user profile
         onUsernameClick(post);
     }
+    
+    @Override
+    public void onLoadComments(Post post, PostAdapter.CommentLoadCallback callback) {
+        if (post.getPostId() == null) {
+            callback.onError("Post ID not found");
+            return;
+        }
+        
+        com.example.friendzy.repositories.CommentRepository commentRepository = 
+            new com.example.friendzy.repositories.CommentRepository();
+        
+        commentRepository.getPostComments(post.getPostId(), 10)
+            .addOnSuccessListener(comments -> {
+                if (callback != null) {
+                    callback.onCommentsLoaded(comments);
+                }
+            })
+            .addOnFailureListener(e -> {
+                if (callback != null) {
+                    callback.onError("Failed to load comments");
+                }
+            });
+    }
+    
+    @Override
+    public void onSendComment(Post post, String commentText, PostAdapter.CommentSendCallback callback) {
+        if (post.getPostId() == null) {
+            callback.onError("Post ID not found");
+            Toast.makeText(getContext(), "Post ID not found", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        com.example.friendzy.repositories.CommentRepository commentRepository = 
+            new com.example.friendzy.repositories.CommentRepository();
+        
+        commentRepository.addComment(post.getPostId(), commentText, null)
+            .addOnSuccessListener(commentId -> {
+                Toast.makeText(getContext(), "Comment posted", Toast.LENGTH_SHORT).show();
+                
+                // Update comment count in post
+                post.setCommentCount(post.getCommentCount() + 1);
+                int position = getPostPosition(post);
+                if (position >= 0) {
+                    postAdapter.updatePost(position, post);
+                }
+                
+                if (callback != null) {
+                    callback.onCommentSent();
+                }
+            })
+            .addOnFailureListener(e -> {
+                Toast.makeText(getContext(), "Failed to post comment", Toast.LENGTH_SHORT).show();
+                if (callback != null) {
+                    callback.onError("Failed to post comment");
+                }
+            });
+    }
+    
+    private int getPostPosition(Post post) {
+        for (int i = 0; i < posts.size(); i++) {
+            if (posts.get(i).getPostId() != null && posts.get(i).getPostId().equals(post.getPostId())) {
+                return i;
+            }
+        }
+        return -1;
+    }
 }
 

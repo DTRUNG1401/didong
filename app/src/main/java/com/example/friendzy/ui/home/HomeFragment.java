@@ -350,14 +350,67 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
     
     @Override
     public void onCommentClick(Post post) {
+        // This is now handled by the adapter's toggle functionality
+        // Keep this method for compatibility but it won't be called
+    }
+    
+    @Override
+    public void onLoadComments(Post post, PostAdapter.CommentLoadCallback callback) {
         if (post.getPostId() == null) {
+            callback.onError("Post ID not found");
+            return;
+        }
+        
+        com.example.friendzy.repositories.CommentRepository commentRepository = 
+            new com.example.friendzy.repositories.CommentRepository();
+        
+        commentRepository.getPostComments(post.getPostId(), 10)
+            .addOnSuccessListener(comments -> {
+                if (callback != null) {
+                    callback.onCommentsLoaded(comments);
+                }
+            })
+            .addOnFailureListener(e -> {
+                Log.e(TAG, "Error loading comments", e);
+                if (callback != null) {
+                    callback.onError("Failed to load comments");
+                }
+            });
+    }
+    
+    @Override
+    public void onSendComment(Post post, String commentText, PostAdapter.CommentSendCallback callback) {
+        if (post.getPostId() == null) {
+            callback.onError("Post ID not found");
             Toast.makeText(getContext(), "Post ID not found", Toast.LENGTH_SHORT).show();
             return;
         }
         
-        // Open CommentsActivity
-        Intent intent = com.example.friendzy.ui.comments.CommentsActivity.createIntent(getContext(), post.getPostId());
-        startActivity(intent);
+        com.example.friendzy.repositories.CommentRepository commentRepository = 
+            new com.example.friendzy.repositories.CommentRepository();
+        
+        commentRepository.addComment(post.getPostId(), commentText, null)
+            .addOnSuccessListener(commentId -> {
+                Toast.makeText(getContext(), "Comment posted", Toast.LENGTH_SHORT).show();
+                
+                // Update comment count in post
+                post.setCommentCount(post.getCommentCount() + 1);
+                int position = getPostPosition(post);
+                if (position >= 0) {
+                    postAdapter.updatePost(position, post);
+                }
+                
+                if (callback != null) {
+                    callback.onCommentSent();
+                }
+            })
+            .addOnFailureListener(e -> {
+                Log.e(TAG, "Error sending comment", e);
+                Toast.makeText(getContext(), "Failed to post comment", Toast.LENGTH_SHORT).show();
+                if (callback != null) {
+                    callback.onError("Failed to post comment");
+                }
+            });
     }
     
     @Override

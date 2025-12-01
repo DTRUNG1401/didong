@@ -69,3 +69,9 @@ Sau khi tạo, vào **APIs & Services** > **Credentials**, bạn sẽ thấy:
 
 Nếu thấy entry này, nghĩa là đã tạo thành công. Chỉ cần đợi Firebase sync.
 
+
+
+
+
+
+

@@ -70,3 +70,9 @@ Mở Firebase Console > Authentication > Sign-in method:
 
 **Tóm lại**: Chỉ cần **BẬT Email/Password** trong Firebase Console là đủ! OAuth client không cần thiết.
 
+
+
+
+
+
+
