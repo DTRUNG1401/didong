@@ -125,18 +125,23 @@ public class CommentRepository {
         return Tasks.whenAllSuccess(tasks).continueWith(allTasks -> {
             List<String> likedCommentIds = new ArrayList<>();
             
-            if (allTasks.isSuccessful() && allTasks.getResult() != null) {
-                for (Object obj : allTasks.getResult()) {
-                    if (obj instanceof QuerySnapshot) {
-                        QuerySnapshot snapshot = (QuerySnapshot) obj;
-                        for (QueryDocumentSnapshot document : snapshot) {
-                            String commentId = document.getString("commentId");
-                            if (commentId != null) {
-                                likedCommentIds.add(commentId);
+            // Even if checking likes fails, still return comments
+            try {
+                if (allTasks.isSuccessful() && allTasks.getResult() != null) {
+                    for (Object obj : allTasks.getResult()) {
+                        if (obj instanceof QuerySnapshot) {
+                            QuerySnapshot snapshot = (QuerySnapshot) obj;
+                            for (QueryDocumentSnapshot document : snapshot) {
+                                String commentId = document.getString("commentId");
+                                if (commentId != null) {
+                                    likedCommentIds.add(commentId);
+                                }
                             }
                         }
                     }
                 }
+            } catch (Exception e) {
+                Log.w(TAG, "Error checking liked comments, continuing anyway", e);
             }
             
             // Mark comments as liked

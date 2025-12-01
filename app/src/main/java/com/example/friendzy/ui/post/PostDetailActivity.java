@@ -1,0 +1,434 @@
+package com.example.friendzy.ui.post;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.util.Log;
+import android.view.View;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import com.example.friendzy.R;
+import com.example.friendzy.adapters.CommentAdapter;
+import com.example.friendzy.models.Comment;
+import com.example.friendzy.models.Post;
+import com.example.friendzy.repositories.CommentRepository;
+import com.example.friendzy.repositories.PostRepository;
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.textfield.TextInputEditText;
+import java.util.ArrayList;
+import java.util.List;
+
+public class PostDetailActivity extends AppCompatActivity implements CommentAdapter.CommentInteractionListener {
+    private static final String TAG = "PostDetailActivity";
+    private static final String EXTRA_POST_ID = "post_id";
+    private static final int COMMENTS_LIMIT = 100;
+    
+    private MaterialToolbar toolbar;
+    private RecyclerView rvComments;
+    private ProgressBar pbComments;
+    private TextView tvNoComments;
+    private TextInputEditText etComment;
+    private MaterialButton btnSendComment;
+    private View replyIndicator;
+    private TextView tvReplyingTo;
+    private ImageButton btnCancelReply;
+    
+    private CommentRepository commentRepository;
+    private PostRepository postRepository;
+    private CommentAdapter commentAdapter;
+    private List<Comment> comments;
+    
+    private String postId;
+    private Comment replyingToComment;
+    
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_post_detail);
+        
+        // Get post ID from intent
+        postId = getIntent().getStringExtra(EXTRA_POST_ID);
+        if (postId == null || postId.isEmpty()) {
+            Toast.makeText(this, "Post not found", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+        
+        commentRepository = new CommentRepository();
+        postRepository = new PostRepository();
+        comments = new ArrayList<>();
+        
+        initViews();
+        setupToolbar();
+        setupRecyclerView();
+        setupInput();
+        
+        loadPost();
+        loadComments();
+    }
+    
+    private void initViews() {
+        toolbar = findViewById(R.id.toolbar);
+        rvComments = findViewById(R.id.rvComments);
+        pbComments = findViewById(R.id.pbComments);
+        tvNoComments = findViewById(R.id.tvNoComments);
+        etComment = findViewById(R.id.etComment);
+        btnSendComment = findViewById(R.id.btnSendComment);
+        replyIndicator = findViewById(R.id.replyIndicator);
+        tvReplyingTo = findViewById(R.id.tvReplyingTo);
+        btnCancelReply = findViewById(R.id.btnCancelReply);
+    }
+    
+    private void setupToolbar() {
+        setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+            getSupportActionBar().setDisplayShowHomeEnabled(true);
+        }
+        toolbar.setNavigationOnClickListener(v -> finish());
+    }
+    
+    private void setupRecyclerView() {
+        Log.d(TAG, "setupRecyclerView: rvComments = " + (rvComments != null ? "not null" : "NULL"));
+        if (rvComments == null) {
+            Log.e(TAG, "rvComments is NULL! Cannot setup RecyclerView");
+            return;
+        }
+        
+        commentAdapter = new CommentAdapter(comments, this);
+        rvComments.setLayoutManager(new LinearLayoutManager(this));
+        rvComments.setAdapter(commentAdapter);
+        Log.d(TAG, "RecyclerView setup complete with adapter: " + commentAdapter);
+    }
+    
+    private void setupInput() {
+        // Enable/disable send button based on text input
+        etComment.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                btnSendComment.setEnabled(s != null && s.toString().trim().length() > 0);
+            }
+            
+            @Override
+            public void afterTextChanged(Editable s) {}
+        });
+        
+        // Send button click
+        btnSendComment.setOnClickListener(v -> sendComment());
+        
+        // Cancel reply button
+        btnCancelReply.setOnClickListener(v -> cancelReply());
+    }
+    
+    private void loadPost() {
+        postRepository.getPost(postId)
+                .addOnSuccessListener(post -> {
+                    if (post != null) {
+                        displayPost(post);
+                    } else {
+                        Toast.makeText(this, "Post not found", Toast.LENGTH_SHORT).show();
+                        finish();
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error loading post", e);
+                    Toast.makeText(this, "Failed to load post", Toast.LENGTH_SHORT).show();
+                    finish();
+                });
+    }
+    
+    private void displayPost(Post post) {
+        // Get views from included layout
+        View postContent = findViewById(R.id.postContent);
+        if (postContent == null) return;
+        
+        // Find views
+        ImageView ivAvatar = postContent.findViewById(R.id.ivAvatar);
+        ImageView ivPostImage = postContent.findViewById(R.id.ivPostImage);
+        TextView tvUsername = postContent.findViewById(R.id.tvUsername);
+        TextView tvLikesCount = postContent.findViewById(R.id.tvLikesCount);
+        TextView tvCaption = postContent.findViewById(R.id.tvCaption);
+        TextView tvCaptionNoImage = postContent.findViewById(R.id.tvCaptionNoImage);
+        View captionLayoutNoImage = postContent.findViewById(R.id.captionLayoutNoImage);
+        View captionLayoutWithImage = postContent.findViewById(R.id.captionLayoutWithImage);
+        TextView tvTimeAgo = postContent.findViewById(R.id.tvTimeAgo);
+        
+        // Hide comment section and action buttons in detail view
+        View commentSection = postContent.findViewById(R.id.commentSection);
+        View actionsLayout = postContent.findViewById(R.id.actionsLayout);
+        if (commentSection != null) commentSection.setVisibility(View.GONE);
+        if (actionsLayout != null) actionsLayout.setVisibility(View.GONE);
+        
+        // Set username
+        if (tvUsername != null) {
+            tvUsername.setText(post.getUsername());
+        }
+        
+        // Load avatar
+        if (ivAvatar != null && post.getUserAvatarUrl() != null && !post.getUserAvatarUrl().isEmpty()) {
+            com.squareup.picasso.Picasso.get()
+                    .load(post.getUserAvatarUrl())
+                    .placeholder(R.drawable.ic_launcher_foreground)
+                    .error(R.drawable.ic_launcher_foreground)
+                    .into(ivAvatar);
+        }
+        
+        // Load post image
+        boolean hasImage = post.hasImages() && post.getImageUrls().size() > 0;
+        if (ivPostImage != null) {
+            if (hasImage) {
+                ivPostImage.setVisibility(View.VISIBLE);
+                com.squareup.picasso.Picasso.get()
+                        .load(post.getImageUrls().get(0))
+                        .placeholder(R.drawable.ic_launcher_foreground)
+                        .error(R.drawable.ic_launcher_foreground)
+                        .into(ivPostImage);
+            } else {
+                ivPostImage.setVisibility(View.GONE);
+            }
+        }
+        
+        // Set likes count
+        if (tvLikesCount != null) {
+            long likes = post.getLikeCount();
+            if (likes == 0) {
+                tvLikesCount.setVisibility(View.GONE);
+            } else {
+                tvLikesCount.setVisibility(View.VISIBLE);
+                tvLikesCount.setText(likes + (likes == 1 ? " like" : " likes"));
+            }
+        }
+        
+        // Set caption
+        if (post.getCaption() != null && !post.getCaption().isEmpty()) {
+            if (hasImage) {
+                if (captionLayoutNoImage != null) captionLayoutNoImage.setVisibility(View.GONE);
+                if (captionLayoutWithImage != null) captionLayoutWithImage.setVisibility(View.VISIBLE);
+                if (tvCaption != null) tvCaption.setText(post.getCaption());
+            } else {
+                if (captionLayoutNoImage != null) captionLayoutNoImage.setVisibility(View.VISIBLE);
+                if (captionLayoutWithImage != null) captionLayoutWithImage.setVisibility(View.GONE);
+                if (tvCaptionNoImage != null) tvCaptionNoImage.setText(post.getCaption());
+            }
+        } else {
+            if (captionLayoutNoImage != null) captionLayoutNoImage.setVisibility(View.GONE);
+            if (captionLayoutWithImage != null) captionLayoutWithImage.setVisibility(View.GONE);
+        }
+        
+        // Set time ago
+        if (tvTimeAgo != null && post.getCreatedAt() != null) {
+            tvTimeAgo.setText(getTimeAgo(post.getCreatedAt().toDate()));
+        }
+    }
+    
+    private String getTimeAgo(java.util.Date date) {
+        long now = System.currentTimeMillis();
+        long diff = now - date.getTime();
+        
+        long seconds = diff / 1000;
+        long minutes = seconds / 60;
+        long hours = minutes / 60;
+        long days = hours / 24;
+        
+        if (seconds < 60) {
+            return "just now";
+        } else if (minutes < 60) {
+            return minutes + (minutes == 1 ? " minute ago" : " minutes ago");
+        } else if (hours < 24) {
+            return hours + (hours == 1 ? " hour ago" : " hours ago");
+        } else {
+            return days + (days == 1 ? " day ago" : " days ago");
+        }
+    }
+    
+    private void loadComments() {
+        showLoading(true);
+        hideEmptyState();
+        
+        Log.d(TAG, "Loading comments for post: " + postId);
+        
+        commentRepository.getPostComments(postId, COMMENTS_LIMIT)
+                .addOnSuccessListener(loadedComments -> {
+                    showLoading(false);
+                    Log.d(TAG, "Loaded " + (loadedComments != null ? loadedComments.size() : 0) + " comments");
+                    
+                    comments.clear();
+                    if (loadedComments != null) {
+                        comments.addAll(loadedComments);
+                    }
+                    
+                    Log.d(TAG, "Updating adapter with " + comments.size() + " comments");
+                    Log.d(TAG, "Adapter: " + (commentAdapter != null ? "not null" : "NULL"));
+                    Log.d(TAG, "RecyclerView: " + (rvComments != null ? "not null, visibility=" + rvComments.getVisibility() : "NULL"));
+                    
+                    if (commentAdapter != null) {
+                        commentAdapter.updateComments(comments);
+                        Log.d(TAG, "Adapter updated, item count: " + commentAdapter.getItemCount());
+                    }
+                    
+                    if (comments.isEmpty()) {
+                        Log.d(TAG, "No comments, showing empty state");
+                        showEmptyState();
+                    } else {
+                        Log.d(TAG, "Showing " + comments.size() + " comments");
+                        hideEmptyState();
+                        
+                        // Force RecyclerView to refresh
+                        if (rvComments != null) {
+                            rvComments.post(() -> {
+                                if (commentAdapter != null) {
+                                    commentAdapter.notifyDataSetChanged();
+                                    Log.d(TAG, "Forced adapter refresh");
+                                }
+                            });
+                        }
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    showLoading(false);
+                    Log.e(TAG, "Error loading comments", e);
+                    Toast.makeText(this, "Failed to load comments: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    showEmptyState();
+                });
+    }
+    
+    private void sendComment() {
+        String text = etComment.getText() != null ? etComment.getText().toString().trim() : "";
+        if (text.isEmpty()) {
+            return;
+        }
+        
+        String parentCommentId = replyingToComment != null ? replyingToComment.getCommentId() : null;
+        
+        // Disable send button while sending
+        btnSendComment.setEnabled(false);
+        
+        commentRepository.addComment(postId, text, parentCommentId)
+                .addOnSuccessListener(commentId -> {
+                    btnSendComment.setEnabled(true);
+                    etComment.setText("");
+                    cancelReply();
+                    
+                    // Reload comments
+                    loadComments();
+                    
+                    String message = parentCommentId != null ? "Reply posted" : "Comment posted";
+                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+                })
+                .addOnFailureListener(e -> {
+                    btnSendComment.setEnabled(true);
+                    Log.e(TAG, "Error adding comment", e);
+                    Toast.makeText(this, "Failed to post comment", Toast.LENGTH_SHORT).show();
+                });
+    }
+    
+    private void cancelReply() {
+        replyingToComment = null;
+        replyIndicator.setVisibility(View.GONE);
+    }
+    
+    private void showLoading(boolean show) {
+        pbComments.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+    
+    private void showEmptyState() {
+        tvNoComments.setVisibility(View.VISIBLE);
+        rvComments.setVisibility(View.GONE);
+    }
+    
+    private void hideEmptyState() {
+        tvNoComments.setVisibility(View.GONE);
+        rvComments.setVisibility(View.VISIBLE);
+    }
+    
+    // CommentAdapter.CommentInteractionListener implementation
+    @Override
+    public void onLikeClick(Comment comment, int position) {
+        if (comment.getCommentId() == null) {
+            return;
+        }
+        
+        boolean currentlyLiked = comment.isLiked();
+        
+        // Optimistic update
+        comment.setLiked(!currentlyLiked);
+        comment.setLikeCount(currentlyLiked ? comment.getLikeCount() - 1 : comment.getLikeCount() + 1);
+        commentAdapter.updateComment(position, comment);
+        
+        // Perform actual like/unlike
+        (currentlyLiked ? commentRepository.unlikeComment(comment.getCommentId()) 
+                        : commentRepository.likeComment(comment.getCommentId()))
+                .addOnFailureListener(e -> {
+                    // Revert on failure
+                    Log.e(TAG, "Error liking/unliking comment", e);
+                    comment.setLiked(currentlyLiked);
+                    comment.setLikeCount(currentlyLiked ? comment.getLikeCount() + 1 : comment.getLikeCount() - 1);
+                    commentAdapter.updateComment(position, comment);
+                    Toast.makeText(this, "Failed to update like", Toast.LENGTH_SHORT).show();
+                });
+    }
+    
+    @Override
+    public void onReplyClick(Comment comment) {
+        if (comment == null || comment.getCommentId() == null) {
+            return;
+        }
+        
+        replyingToComment = comment;
+        replyIndicator.setVisibility(View.VISIBLE);
+        
+        String replyText = "Replying to @" + (comment.getUsername() != null ? comment.getUsername() : "user");
+        tvReplyingTo.setText(replyText);
+        
+        // Focus on input
+        etComment.requestFocus();
+    }
+    
+    @Override
+    public void onUserClick(String userId) {
+        // TODO: Navigate to user profile
+        Toast.makeText(this, "Navigate to profile: " + userId, Toast.LENGTH_SHORT).show();
+    }
+    
+    @Override
+    public void onLoadReplies(Comment comment, CommentAdapter.ReplyLoadCallback callback) {
+        if (comment.getCommentId() == null) {
+            callback.onError("Comment ID not found");
+            return;
+        }
+        
+        commentRepository.getCommentReplies(comment.getCommentId(), 50)
+                .addOnSuccessListener(replies -> {
+                    if (callback != null) {
+                        callback.onRepliesLoaded(replies);
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error loading replies", e);
+                    if (callback != null) {
+                        callback.onError("Failed to load replies");
+                    }
+                });
+    }
+    
+    /**
+     * Create intent to open PostDetailActivity
+     */
+    public static Intent createIntent(Context context, String postId) {
+        Intent intent = new Intent(context, PostDetailActivity.class);
+        intent.putExtra(EXTRA_POST_ID, postId);
+        return intent;
+    }
+}

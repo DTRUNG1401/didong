@@ -1023,4 +1023,53 @@ public class PostRepository {
                     return new ArrayList<>();
                 });
     }
+    
+    /**
+     * Get a single post by ID
+     */
+    public Task<Post> getPost(String postId) {
+        return firestore.collection(COLLECTION_POSTS)
+                .document(postId)
+                .get()
+                .continueWith(task -> {
+                    if (task.isSuccessful() && task.getResult() != null && task.getResult().exists()) {
+                        DocumentSnapshot document = task.getResult();
+                        Post post = Post.fromDocument(document);
+                        
+                        // Check if current user liked this post
+                        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+                        if (currentUserId != null) {
+                            checkLikedPost(post, currentUserId);
+                            checkSavedPost(post, currentUserId);
+                        }
+                        
+                        return post;
+                    } else {
+                        Log.e(TAG, "Post not found or error getting post", task.getException());
+                        return null;
+                    }
+                });
+    }
+    
+    private void checkLikedPost(Post post, String userId) {
+        firestore.collection(COLLECTION_LIKES)
+                .document(userId + "_" + post.getPostId())
+                .get()
+                .addOnSuccessListener(document -> {
+                    if (document.exists()) {
+                        post.setLiked(true);
+                    }
+                });
+    }
+    
+    private void checkSavedPost(Post post, String userId) {
+        firestore.collection(COLLECTION_SAVED_POSTS)
+                .document(userId + "_" + post.getPostId())
+                .get()
+                .addOnSuccessListener(document -> {
+                    if (document.exists()) {
+                        post.setSaved(true);
+                    }
+                });
+    }
 }

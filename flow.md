@@ -133,7 +133,12 @@
   - [x] Firestore indexes - Đã tạo firestore.indexes.json với composite indexes cần thiết (postId+createdAt, parentCommentId+createdAt, userId+commentId)
 - [x] Share bài viết - Đã implement với Android Share Intent, tự động update shareCount trong Firestore
 - [x] Bookmark/Save posts - Đã implement savePost/unsavePost methods trong PostRepository. Đã tích hợp vào HomeFragment với optimistic update. Đã thêm isSaved vào Post model. Đã có SavedPostsFragment để xem saved posts.
-- [ ] Xem chi tiết bài viết - Chưa có PostDetailActivity riêng (hiện đang dùng feed list view)
+- [x] Xem chi tiết bài viết - Đã tạo PostDetailActivity:
+  - Click vào post image để xem chi tiết
+  - Hiển thị post đầy đủ với tất cả comments
+  - Comment input cố định ở bottom
+  - Hỗ trợ reply và nested replies
+  - Scroll để xem tất cả comments
 
 ### Bước 3.4: Edit & Delete Post
 

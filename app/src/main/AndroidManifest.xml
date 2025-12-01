@@ -71,6 +71,10 @@
             android:name=".ui.comments.CommentsActivity"
             android:exported="false"
             android:theme="@style/Theme.Friendzy" />
+        <activity
+            android:name=".ui.post.PostDetailActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Friendzy" />
         
         <!-- FileProvider for sharing files -->
         <provider

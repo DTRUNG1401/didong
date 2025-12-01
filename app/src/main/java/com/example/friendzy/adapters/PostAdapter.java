@@ -42,6 +42,7 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         void onMoreClick(Post post);
         void onUsernameClick(Post post);
         void onAvatarClick(Post post);
+        void onPostClick(Post post); // Click on post to view details
         void onLoadComments(Post post, CommentLoadCallback callback);
         void onSendComment(Post post, String commentText, String parentCommentId, CommentSendCallback callback);
         void onLoadReplies(Comment comment, CommentAdapter.ReplyLoadCallback callback);
@@ -182,6 +183,13 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                         .placeholder(R.drawable.ic_launcher_foreground)
                         .error(R.drawable.ic_launcher_foreground)
                         .into(ivPostImage);
+                
+                // Click on image to view post details
+                ivPostImage.setOnClickListener(v -> {
+                    if (listener != null) {
+                        listener.onPostClick(post);
+                    }
+                });
             } else {
                 ivPostImage.setVisibility(View.GONE);
             }

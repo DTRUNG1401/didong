@@ -532,4 +532,13 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
         // Navigate to user profile
         onUsernameClick(post);
     }
+    
+    @Override
+    public void onPostClick(Post post) {
+        // Navigate to post detail
+        if (post.getPostId() != null && getContext() != null) {
+            Intent intent = com.example.friendzy.ui.post.PostDetailActivity.createIntent(getContext(), post.getPostId());
+            startActivity(intent);
+        }
+    }
 }

@@ -214,6 +214,15 @@ public class AllPostsFragment extends Fragment implements PostAdapter.OnPostInte
     }
     
     @Override
+    public void onPostClick(Post post) {
+        // Navigate to post detail
+        if (post.getPostId() != null && getContext() != null) {
+            Intent intent = com.example.friendzy.ui.post.PostDetailActivity.createIntent(getContext(), post.getPostId());
+            startActivity(intent);
+        }
+    }
+    
+    @Override
     public void onLoadComments(Post post, PostAdapter.CommentLoadCallback callback) {
         if (post.getPostId() == null) {
             callback.onError("Post ID not found");
