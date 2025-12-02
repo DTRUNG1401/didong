@@ -281,4 +281,6 @@
     <string name="notification_started_following">%1$s started following you</string>
     <string name="notification_liked_post">%1$s liked your post</string>
     <string name="notification_commented_post">%1$s commented on your post</string>
+    <string name="notification_replied_comment">%1$s replied to your comment</string>
+    <string name="notification_mentioned_you">%1$s mentioned you in a comment</string>
 </resources>

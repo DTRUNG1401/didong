@@ -66,6 +66,13 @@ public class FollowRepository {
                     Log.d(TAG, "Follow successful: " + followerId + " -> " + followingId);
                     // Cập nhật counts cho cả hai user
                     return updateFollowCounts(followerId, followingId);
+                })
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        throw task.getException();
+                    }
+                    // Create notification for followed user
+                    return createFollowNotification(followingId, followerId);
                 });
     }
     
@@ -403,6 +410,45 @@ public class FollowRepository {
         return firestore.collection(COLLECTION_FOLLOWS)
                 .whereEqualTo("followerId", userId)
                 .addSnapshotListener(listener);
+    }
+    
+    /**
+     * Tạo notification khi có người follow
+     */
+    private Task<Void> createFollowNotification(String followedUserId, String followerUserId) {
+        // Get follower's info
+        return firestore.collection("users")
+                .document(followerUserId)
+                .get()
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful() || task.getResult() == null || !task.getResult().exists()) {
+                        return Tasks.forResult(null);
+                    }
+                    
+                    com.google.firebase.firestore.DocumentSnapshot userDoc = task.getResult();
+                    String followerName = userDoc.getString("displayName");
+                    if (followerName == null || followerName.isEmpty()) {
+                        followerName = userDoc.getString("username");
+                    }
+                    String followerAvatar = userDoc.getString("avatarUrl");
+                    
+                    // Create notification
+                    Map<String, Object> notificationData = new HashMap<>();
+                    notificationData.put("userId", followedUserId);
+                    notificationData.put("fromUserId", followerUserId);
+                    notificationData.put("fromUserName", followerName != null ? followerName : "");
+                    notificationData.put("fromUserAvatarUrl", followerAvatar != null ? followerAvatar : "");
+                    notificationData.put("type", "FOLLOW");
+                    notificationData.put("title", "");
+                    notificationData.put("message", "");
+                    notificationData.put("referenceId", "");
+                    notificationData.put("isRead", false);
+                    notificationData.put("createdAt", com.google.firebase.Timestamp.now());
+                    
+                    return firestore.collection("notifications")
+                            .add(notificationData)
+                            .continueWith(t -> null);
+                });
     }
 }
 

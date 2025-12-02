@@ -736,6 +736,70 @@ public class PostRepository {
                                 .update("likeCount", com.google.firebase.firestore.FieldValue.increment(1));
                     }
                     throw task.getException();
+                })
+                .continueWithTask(task -> {
+                    if (task.isSuccessful()) {
+                        // Create notification for post owner (if not liking own post)
+                        return createLikeNotification(postId, userId);
+                    }
+                    throw task.getException();
+                });
+    }
+    
+    /**
+     * Tạo notification khi có người like post
+     */
+    private Task<Void> createLikeNotification(String postId, String likerUserId) {
+        // Get post to check owner
+        return firestore.collection(COLLECTION_POSTS)
+                .document(postId)
+                .get()
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful() || task.getResult() == null || !task.getResult().exists()) {
+                        return Tasks.forResult(null);
+                    }
+                    
+                    DocumentSnapshot postDoc = task.getResult();
+                    String postOwnerId = postDoc.getString("userId");
+                    
+                    // Don't create notification if user likes their own post
+                    if (postOwnerId == null || postOwnerId.equals(likerUserId)) {
+                        return Tasks.forResult(null);
+                    }
+                    
+                    // Get liker's info
+                    return firestore.collection("users")
+                            .document(likerUserId)
+                            .get()
+                            .continueWithTask(userTask -> {
+                                if (!userTask.isSuccessful() || userTask.getResult() == null) {
+                                    return Tasks.forResult(null);
+                                }
+                                
+                                DocumentSnapshot userDoc = userTask.getResult();
+                                String likerName = userDoc.getString("displayName");
+                                if (likerName == null || likerName.isEmpty()) {
+                                    likerName = userDoc.getString("username");
+                                }
+                                String likerAvatar = userDoc.getString("avatarUrl");
+                                
+                                // Create notification
+                                Map<String, Object> notificationData = new HashMap<>();
+                                notificationData.put("userId", postOwnerId);
+                                notificationData.put("fromUserId", likerUserId);
+                                notificationData.put("fromUserName", likerName != null ? likerName : "");
+                                notificationData.put("fromUserAvatarUrl", likerAvatar != null ? likerAvatar : "");
+                                notificationData.put("type", "LIKE");
+                                notificationData.put("title", "");
+                                notificationData.put("message", "");
+                                notificationData.put("referenceId", postId);
+                                notificationData.put("isRead", false);
+                                notificationData.put("createdAt", Timestamp.now());
+                                
+                                return firestore.collection("notifications")
+                                        .add(notificationData)
+                                        .continueWith(t -> null);
+                            });
                 });
     }
     

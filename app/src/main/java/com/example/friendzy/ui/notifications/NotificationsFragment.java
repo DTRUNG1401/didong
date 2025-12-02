@@ -145,6 +145,24 @@ public class NotificationsFragment extends Fragment implements NotificationAdapt
             Intent intent = new Intent(getContext(), ProfileActivity.class);
             intent.putExtra("userId", notification.getFromUserId());
             startActivity(intent);
+        } else if (notification.getType() == Notification.NotificationType.LIKE ||
+                   notification.getType() == Notification.NotificationType.COMMENT ||
+                   notification.getType() == Notification.NotificationType.REPLY) {
+            // Open post detail
+            String postId = notification.getReferenceId();
+            if (postId != null && !postId.isEmpty()) {
+                Intent intent = new Intent(getContext(), com.example.friendzy.ui.post.PostDetailActivity.class);
+                intent.putExtra("postId", postId);
+                startActivity(intent);
+            }
+        } else if (notification.getType() == Notification.NotificationType.MENTION) {
+            // Open post detail (mention in comment)
+            String postId = notification.getReferenceId();
+            if (postId != null && !postId.isEmpty()) {
+                Intent intent = new Intent(getContext(), com.example.friendzy.ui.post.PostDetailActivity.class);
+                intent.putExtra("postId", postId);
+                startActivity(intent);
+            }
         }
     }
     

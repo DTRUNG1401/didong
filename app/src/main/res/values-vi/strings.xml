@@ -283,4 +283,6 @@
     <string name="notification_started_following">%1$s đã bắt đầu theo dõi bạn</string>
     <string name="notification_liked_post">%1$s đã thích bài viết của bạn</string>
     <string name="notification_commented_post">%1$s đã bình luận về bài viết của bạn</string>
+    <string name="notification_replied_comment">%1$s đã trả lời bình luận của bạn</string>
+    <string name="notification_mentioned_you">%1$s đã nhắc đến bạn trong bình luận</string>
 </resources>

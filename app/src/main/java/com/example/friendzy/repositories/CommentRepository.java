@@ -284,19 +284,23 @@ public class CommentRepository {
                                             .update("replyCount", com.google.firebase.firestore.FieldValue.increment(1));
                                     
                                     return Tasks.whenAll(postUpdateTask, replyCountTask)
-                                            .continueWith(allTasks -> {
+                                            .continueWithTask(allTasks -> {
                                                 if (!allTasks.isSuccessful()) {
                                                     Log.e(TAG, "Error updating counts", allTasks.getException());
                                                 }
-                                                return commentId;
-                                            });
+                                                // Create notification for reply
+                                                return createReplyNotification(postId, parentCommentId, userId, user);
+                                            })
+                                            .continueWith(t -> commentId);
                                 } else {
-                                    return postUpdateTask.continueWith(updateTask -> {
+                                    return postUpdateTask.continueWithTask(updateTask -> {
                                         if (!updateTask.isSuccessful()) {
                                             Log.e(TAG, "Error updating comment count", updateTask.getException());
                                         }
-                                        return commentId;
-                                    });
+                                        // Create notification for comment
+                                        return createCommentNotification(postId, userId, user);
+                                    })
+                                    .continueWith(t -> commentId);
                                 }
                             });
     }
@@ -421,6 +425,86 @@ public class CommentRepository {
                             }
                         }
                     }
+                });
+    }
+    
+    /**
+     * Tạo notification khi có người comment vào post
+     */
+    private Task<Void> createCommentNotification(String postId, String commenterUserId, com.example.friendzy.models.User commenter) {
+        // Get post to check owner
+        return firestore.collection("posts")
+                .document(postId)
+                .get()
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful() || task.getResult() == null || !task.getResult().exists()) {
+                        return Tasks.forResult(null);
+                    }
+                    
+                    DocumentSnapshot postDoc = task.getResult();
+                    String postOwnerId = postDoc.getString("userId");
+                    
+                    // Don't create notification if user comments on their own post
+                    if (postOwnerId == null || postOwnerId.equals(commenterUserId)) {
+                        return Tasks.forResult(null);
+                    }
+                    
+                    // Create notification
+                    Map<String, Object> notificationData = new HashMap<>();
+                    notificationData.put("userId", postOwnerId);
+                    notificationData.put("fromUserId", commenterUserId);
+                    notificationData.put("fromUserName", commenter.getDisplayName() != null ? commenter.getDisplayName() : commenter.getUsername());
+                    notificationData.put("fromUserAvatarUrl", commenter.getAvatarUrl() != null ? commenter.getAvatarUrl() : "");
+                    notificationData.put("type", "COMMENT");
+                    notificationData.put("title", "");
+                    notificationData.put("message", "");
+                    notificationData.put("referenceId", postId);
+                    notificationData.put("isRead", false);
+                    notificationData.put("createdAt", Timestamp.now());
+                    
+                    return firestore.collection("notifications")
+                            .add(notificationData)
+                            .continueWith(t -> null);
+                });
+    }
+    
+    /**
+     * Tạo notification khi có người reply comment
+     */
+    private Task<Void> createReplyNotification(String postId, String parentCommentId, String replierUserId, com.example.friendzy.models.User replier) {
+        // Get parent comment to check owner
+        return firestore.collection(COLLECTION_COMMENTS)
+                .document(parentCommentId)
+                .get()
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful() || task.getResult() == null || !task.getResult().exists()) {
+                        return Tasks.forResult(null);
+                    }
+                    
+                    DocumentSnapshot commentDoc = task.getResult();
+                    String commentOwnerId = commentDoc.getString("userId");
+                    
+                    // Don't create notification if user replies to their own comment
+                    if (commentOwnerId == null || commentOwnerId.equals(replierUserId)) {
+                        return Tasks.forResult(null);
+                    }
+                    
+                    // Create notification
+                    Map<String, Object> notificationData = new HashMap<>();
+                    notificationData.put("userId", commentOwnerId);
+                    notificationData.put("fromUserId", replierUserId);
+                    notificationData.put("fromUserName", replier.getDisplayName() != null ? replier.getDisplayName() : replier.getUsername());
+                    notificationData.put("fromUserAvatarUrl", replier.getAvatarUrl() != null ? replier.getAvatarUrl() : "");
+                    notificationData.put("type", "REPLY");
+                    notificationData.put("title", "");
+                    notificationData.put("message", "");
+                    notificationData.put("referenceId", postId);
+                    notificationData.put("isRead", false);
+                    notificationData.put("createdAt", Timestamp.now());
+                    
+                    return firestore.collection("notifications")
+                            .add(notificationData)
+                            .continueWith(t -> null);
                 });
     }
 }

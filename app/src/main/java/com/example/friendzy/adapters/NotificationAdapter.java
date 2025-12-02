@@ -65,26 +65,34 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
         public void bind(Notification notification) {
             // Set title based on notification type
             String title = "";
+            String fromUserName = notification.getFromUserName() != null ? notification.getFromUserName() : "";
+            
             if (notification.getType() == Notification.NotificationType.MESSAGE) {
-                // Format: "New message from [Name]"
-                title = itemView.getContext().getString(
-                    R.string.notification_new_message, 
-                    notification.getFromUserName() != null ? notification.getFromUserName() : ""
-                );
+                title = itemView.getContext().getString(R.string.notification_new_message, fromUserName);
             } else if (notification.getType() == Notification.NotificationType.FOLLOW) {
-                // Format: "[Name] started following you"
-                title = itemView.getContext().getString(
-                    R.string.notification_started_following,
-                    notification.getFromUserName() != null ? notification.getFromUserName() : ""
-                );
+                title = itemView.getContext().getString(R.string.notification_started_following, fromUserName);
+            } else if (notification.getType() == Notification.NotificationType.LIKE) {
+                title = itemView.getContext().getString(R.string.notification_liked_post, fromUserName);
+            } else if (notification.getType() == Notification.NotificationType.COMMENT) {
+                title = itemView.getContext().getString(R.string.notification_commented_post, fromUserName);
+            } else if (notification.getType() == Notification.NotificationType.REPLY) {
+                title = itemView.getContext().getString(R.string.notification_replied_comment, fromUserName);
+            } else if (notification.getType() == Notification.NotificationType.MENTION) {
+                title = itemView.getContext().getString(R.string.notification_mentioned_you, fromUserName);
             } else {
                 // Fallback to notification title
                 title = notification.getTitle() != null ? notification.getTitle() : "";
             }
             tvTitle.setText(title);
             
-            // Set message
-            tvMessage.setText(notification.getMessage() != null ? notification.getMessage() : "");
+            // Set message (hide if empty)
+            String message = notification.getMessage() != null ? notification.getMessage() : "";
+            if (message.isEmpty()) {
+                tvMessage.setVisibility(View.GONE);
+            } else {
+                tvMessage.setVisibility(View.VISIBLE);
+                tvMessage.setText(message);
+            }
             
             // Load avatar
             if (notification.getFromUserAvatarUrl() != null && 
