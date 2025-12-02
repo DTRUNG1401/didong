@@ -76,7 +76,24 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
     @Override
     public void onBindViewHolder(@NonNull PostViewHolder holder, int position) {
         Post post = posts.get(position);
-        holder.bind(post);
+        holder.bind(post, this, listener, expandedComments, commentsCache);
+    }
+    
+    @Override
+    public void onViewRecycled(@NonNull PostViewHolder holder) {
+        super.onViewRecycled(holder);
+        // Stop video when view is recycled
+        holder.stopVideo();
+    }
+    
+    public void onVideoVisibilityChanged(int position) {
+        if (position >= 0 && position < posts.size()) {
+            Post post = posts.get(position);
+            if (post.hasVideo()) {
+                // Find the view holder for this position
+                // This will be called from scroll listener
+            }
+        }
     }
     
     @Override
@@ -102,11 +119,14 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         }
     }
     
-    class PostViewHolder extends RecyclerView.ViewHolder {
-        private ImageView ivAvatar, ivPostImage;
+    public static class PostViewHolder extends RecyclerView.ViewHolder {
+        private ImageView ivAvatar, ivPostImage, ivPlayButton;
+        private android.widget.VideoView videoView;
         private TextView tvUsername, tvLikesCount, tvCaption, tvCaptionNoImage, tvViewComments, tvTimeAgo;
         private View captionLayoutNoImage, captionLayoutWithImage;
         private ImageButton btnLike, btnComment, btnShare, btnSave, btnMore;
+        private Post currentPost;
+        private boolean isVideoPlaying = false;
         
         // Comment section views
         private View commentSection;
@@ -120,10 +140,18 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         private ImageButton btnCancelReply;
         private Comment replyingToComment; // Track which comment we're replying to
         
+        // References to adapter data
+        private PostAdapter adapter;
+        private OnPostInteractionListener listener;
+        private Map<String, Boolean> expandedComments;
+        private Map<String, List<Comment>> commentsCache;
+        
         public PostViewHolder(@NonNull View itemView) {
             super(itemView);
             ivAvatar = itemView.findViewById(R.id.ivAvatar);
             ivPostImage = itemView.findViewById(R.id.ivPostImage);
+            videoView = itemView.findViewById(R.id.videoView);
+            ivPlayButton = itemView.findViewById(R.id.ivPlayButton);
             tvUsername = itemView.findViewById(R.id.tvUsername);
             tvLikesCount = itemView.findViewById(R.id.tvLikesCount);
             tvCaption = itemView.findViewById(R.id.tvCaption);
@@ -150,7 +178,13 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             btnCancelReply = itemView.findViewById(R.id.btnCancelReply);
         }
         
-        public void bind(Post post) {
+        public void bind(Post post, PostAdapter adapter, OnPostInteractionListener listener, Map<String, Boolean> expandedComments, Map<String, List<Comment>> commentsCache) {
+            // Store references
+            this.adapter = adapter;
+            this.listener = listener;
+            this.expandedComments = expandedComments;
+            this.commentsCache = commentsCache;
+            
             // Set username
             tvUsername.setText(post.getUsername());
             
@@ -165,10 +199,14 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 ivAvatar.setImageResource(R.drawable.ic_launcher_foreground);
             }
             
-            // Load post image with square aspect ratio (Instagram-style)
+            // Load post media (image or video) with square aspect ratio (Instagram-style)
             boolean hasImage = post.hasImages() && post.getImageUrls().size() > 0;
+            boolean hasVideo = post.hasVideo() && post.getVideoUrl() != null && !post.getVideoUrl().isEmpty();
+            
             if (hasImage) {
+                // Show image
                 ivPostImage.setVisibility(View.VISIBLE);
+                ivPlayButton.setVisibility(View.GONE);
                 
                 // Set square aspect ratio (1:1) for Instagram-style posts
                 ivPostImage.post(() -> {
@@ -192,8 +230,18 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                         listener.onPostClick(post);
                     }
                 });
-            } else {
+            } else if (hasVideo) {
+                // Show video with VideoView
+                currentPost = post;
                 ivPostImage.setVisibility(View.GONE);
+                if (videoView != null) {
+                    videoView.setVisibility(View.VISIBLE);
+                    setupVideoView(post);
+                }
+            } else {
+                // No media
+                ivPostImage.setVisibility(View.GONE);
+                ivPlayButton.setVisibility(View.GONE);
             }
             
             // Set likes count
@@ -205,9 +253,9 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 tvLikesCount.setText(formatLikes(likes));
             }
             
-            // Set caption - show in different position based on whether there's an image
+            // Set caption - show in different position based on whether there's media
             if (post.getCaption() != null && !post.getCaption().isEmpty()) {
-                if (hasImage) {
+                if (hasImage || hasVideo) {
                     // Has image: show caption below actions
                     captionLayoutNoImage.setVisibility(View.GONE);
                     captionLayoutWithImage.setVisibility(View.VISIBLE);
@@ -346,7 +394,7 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                         
                         // Update comment count
                         post.setCommentCount(post.getCommentCount() + 1);
-                        notifyItemChanged(getAdapterPosition());
+                        adapter.notifyItemChanged(getAdapterPosition());
                     }
                     
                     @Override
@@ -462,6 +510,137 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 });
                 rvComments.setLayoutManager(new LinearLayoutManager(itemView.getContext()));
                 rvComments.setAdapter(commentAdapter);
+            }
+        }
+        
+        private void setupVideoView(Post post) {
+            if (videoView == null || post.getVideoUrl() == null || post.getVideoUrl().isEmpty()) {
+                return;
+            }
+            
+            // Stop any previous video
+            stopVideo();
+            
+            // Setup video
+            try {
+                android.net.Uri videoUri = android.net.Uri.parse(post.getVideoUrl());
+                videoView.setVideoURI(videoUri);
+                
+                // Set square aspect ratio
+                videoView.post(() -> {
+                    int width = videoView.getWidth();
+                    if (width > 0) {
+                        ViewGroup.LayoutParams params = videoView.getLayoutParams();
+                        params.height = width; // Square aspect ratio
+                        videoView.setLayoutParams(params);
+                    }
+                });
+                
+                videoView.setOnPreparedListener(mp -> {
+                    // Auto-play when prepared
+                    if (isVideoVisible()) {
+                        playVideo();
+                    }
+                });
+                
+                videoView.setOnCompletionListener(mp -> {
+                    // Loop video
+                    videoView.seekTo(0);
+                    if (isVideoVisible()) {
+                        videoView.start();
+                    }
+                });
+                
+                videoView.setOnErrorListener((mp, what, extra) -> {
+                    android.util.Log.e("PostAdapter", "Video error: what=" + what + ", extra=" + extra);
+                    return true;
+                });
+                
+                // Click to pause/resume
+                videoView.setOnClickListener(v -> {
+                    if (videoView.isPlaying()) {
+                        pauseVideo();
+                    } else {
+                        playVideo();
+                    }
+                });
+                
+            } catch (Exception e) {
+                android.util.Log.e("PostAdapter", "Error setting up video", e);
+            }
+        }
+        
+        private boolean isVideoVisible() {
+            if (videoView == null) return false;
+            
+            android.graphics.Rect rect = new android.graphics.Rect();
+            boolean isVisible = videoView.getGlobalVisibleRect(rect);
+            if (isVisible) {
+                // Check if at least 50% of video is visible
+                int visibleHeight = rect.bottom - rect.top;
+                int totalHeight = videoView.getHeight();
+                return totalHeight > 0 && (visibleHeight * 100 / totalHeight) >= 50;
+            }
+            return false;
+        }
+        
+        public void playVideo() {
+            if (videoView != null && currentPost != null && currentPost.hasVideo()) {
+                try {
+                    if (!videoView.isPlaying()) {
+                        videoView.start();
+                        isVideoPlaying = true;
+                        if (ivPlayButton != null) {
+                            ivPlayButton.setVisibility(View.GONE);
+                        }
+                    }
+                } catch (Exception e) {
+                    android.util.Log.e("PostAdapter", "Error playing video", e);
+                }
+            }
+        }
+        
+        public void pauseVideo() {
+            if (videoView != null && videoView.isPlaying()) {
+                try {
+                    videoView.pause();
+                    isVideoPlaying = false;
+                    if (ivPlayButton != null) {
+                        ivPlayButton.setVisibility(View.VISIBLE);
+                    }
+                } catch (Exception e) {
+                    android.util.Log.e("PostAdapter", "Error pausing video", e);
+                }
+            }
+        }
+        
+        public void stopVideo() {
+            if (videoView != null) {
+                try {
+                    videoView.stopPlayback();
+                    isVideoPlaying = false;
+                    if (ivPlayButton != null) {
+                        ivPlayButton.setVisibility(View.VISIBLE);
+                    }
+                } catch (Exception e) {
+                    android.util.Log.e("PostAdapter", "Error stopping video", e);
+                }
+            }
+        }
+        
+        public void checkAndPlayVideo() {
+            if (currentPost != null && currentPost.hasVideo() && videoView != null) {
+                if (isVideoVisible()) {
+                    if (videoView.getCurrentPosition() == 0) {
+                        // Video not started yet, prepare and play
+                        setupVideoView(currentPost);
+                    } else if (!videoView.isPlaying()) {
+                        playVideo();
+                    }
+                } else {
+                    // Video not visible, pause it
+                    pauseVideo();
+                }
             }
         }
         

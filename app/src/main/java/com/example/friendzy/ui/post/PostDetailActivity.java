@@ -154,6 +154,8 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                 });
     }
     
+    private android.widget.VideoView detailVideoView;
+    
     private void displayPost(Post post) {
         // Get views from included layout
         View postContent = findViewById(R.id.postContent);
@@ -162,6 +164,8 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         // Find views
         ImageView ivAvatar = postContent.findViewById(R.id.ivAvatar);
         ImageView ivPostImage = postContent.findViewById(R.id.ivPostImage);
+        detailVideoView = postContent.findViewById(R.id.videoView);
+        ImageView ivPlayButton = postContent.findViewById(R.id.ivPlayButton);
         TextView tvUsername = postContent.findViewById(R.id.tvUsername);
         TextView tvLikesCount = postContent.findViewById(R.id.tvLikesCount);
         TextView tvCaption = postContent.findViewById(R.id.tvCaption);
@@ -191,19 +195,83 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                     .into(ivAvatar);
         }
         
-        // Load post image
+        // Load post media (image or video)
         boolean hasImage = post.hasImages() && post.getImageUrls().size() > 0;
-        if (ivPostImage != null) {
-            if (hasImage) {
+        boolean hasVideo = post.hasVideo() && post.getVideoUrl() != null && !post.getVideoUrl().isEmpty();
+        
+        if (hasImage) {
+            // Show image
+            if (ivPostImage != null) {
                 ivPostImage.setVisibility(View.VISIBLE);
                 com.squareup.picasso.Picasso.get()
                         .load(post.getImageUrls().get(0))
                         .placeholder(R.drawable.ic_launcher_foreground)
                         .error(R.drawable.ic_launcher_foreground)
                         .into(ivPostImage);
-            } else {
-                ivPostImage.setVisibility(View.GONE);
             }
+            if (detailVideoView != null) detailVideoView.setVisibility(View.GONE);
+            if (ivPlayButton != null) ivPlayButton.setVisibility(View.GONE);
+        } else if (hasVideo && detailVideoView != null) {
+            // Show video
+            if (ivPostImage != null) ivPostImage.setVisibility(View.GONE);
+            detailVideoView.setVisibility(View.VISIBLE);
+            if (ivPlayButton != null) ivPlayButton.setVisibility(View.VISIBLE);
+            
+            // Setup video
+            try {
+                android.net.Uri videoUri = android.net.Uri.parse(post.getVideoUrl());
+                detailVideoView.setVideoURI(videoUri);
+                
+                detailVideoView.setOnPreparedListener(mp -> {
+                    // Auto-play video in detail view
+                    detailVideoView.start();
+                    if (ivPlayButton != null) {
+                        ivPlayButton.setVisibility(View.GONE);
+                    }
+                });
+                
+                detailVideoView.setOnCompletionListener(mp -> {
+                    // Loop video
+                    detailVideoView.seekTo(0);
+                    detailVideoView.start();
+                });
+                
+                detailVideoView.setOnErrorListener((mp, what, extra) -> {
+                    Log.e(TAG, "Video error: what=" + what + ", extra=" + extra);
+                    return true;
+                });
+                
+                // Click to pause/resume
+                detailVideoView.setOnClickListener(v -> {
+                    if (detailVideoView.isPlaying()) {
+                        detailVideoView.pause();
+                        if (ivPlayButton != null) {
+                            ivPlayButton.setVisibility(View.VISIBLE);
+                        }
+                    } else {
+                        detailVideoView.start();
+                        if (ivPlayButton != null) {
+                            ivPlayButton.setVisibility(View.GONE);
+                        }
+                    }
+                });
+                
+                // Play button click
+                if (ivPlayButton != null) {
+                    ivPlayButton.setOnClickListener(v -> {
+                        detailVideoView.start();
+                        ivPlayButton.setVisibility(View.GONE);
+                    });
+                }
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error setting up video", e);
+            }
+        } else {
+            // No media
+            if (ivPostImage != null) ivPostImage.setVisibility(View.GONE);
+            if (detailVideoView != null) detailVideoView.setVisibility(View.GONE);
+            if (ivPlayButton != null) ivPlayButton.setVisibility(View.GONE);
         }
         
         // Set likes count
@@ -213,7 +281,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         
         // Set caption
         if (post.getCaption() != null && !post.getCaption().isEmpty()) {
-            if (hasImage) {
+            if (hasImage || hasVideo) {
                 if (captionLayoutNoImage != null) captionLayoutNoImage.setVisibility(View.GONE);
                 if (captionLayoutWithImage != null) captionLayoutWithImage.setVisibility(View.VISIBLE);
                 if (tvCaption != null) tvCaption.setText(post.getCaption());
@@ -650,6 +718,33 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                     Log.e(TAG, "Error deleting post", e);
                     Toast.makeText(this, getString(R.string.failed_delete_post, e.getMessage()), Toast.LENGTH_SHORT).show();
                 });
+    }
+    
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // Pause video when activity is paused
+        if (detailVideoView != null && detailVideoView.isPlaying()) {
+            detailVideoView.pause();
+        }
+    }
+    
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Resume video if it was playing
+        if (detailVideoView != null && !detailVideoView.isPlaying() && detailVideoView.getCurrentPosition() > 0) {
+            detailVideoView.start();
+        }
+    }
+    
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // Stop video when activity is destroyed
+        if (detailVideoView != null) {
+            detailVideoView.stopPlayback();
+        }
     }
     
     /**

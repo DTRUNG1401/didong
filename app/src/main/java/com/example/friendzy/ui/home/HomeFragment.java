@@ -83,7 +83,7 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
         rvPosts.setLayoutManager(new LinearLayoutManager(getContext()));
         rvPosts.setAdapter(postAdapter);
         
-        // Load more when scrolling to bottom
+        // Load more when scrolling to bottom and handle video auto-play
         rvPosts.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
@@ -100,6 +100,23 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
                                 && firstVisibleItemPosition >= 0) {
                             loadMorePosts();
                         }
+                    }
+                    
+                    // Handle video auto-play: play the most visible video
+                    handleVideoPlayback(layoutManager, firstVisibleItemPosition, visibleItemCount);
+                }
+            }
+            
+            @Override
+            public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
+                super.onScrollStateChanged(recyclerView, newState);
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    // When scrolling stops, check and play visible videos
+                    LinearLayoutManager layoutManager = (LinearLayoutManager) recyclerView.getLayoutManager();
+                    if (layoutManager != null) {
+                        int firstVisibleItemPosition = layoutManager.findFirstVisibleItemPosition();
+                        int visibleItemCount = layoutManager.getChildCount();
+                        handleVideoPlayback(layoutManager, firstVisibleItemPosition, visibleItemCount);
                     }
                 }
             }
@@ -595,6 +612,73 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
     public void onAvatarClick(Post post) {
         // Navigate to user profile
         onUsernameClick(post);
+    }
+    
+    private void handleVideoPlayback(LinearLayoutManager layoutManager, int firstVisible, int visibleCount) {
+        if (postAdapter == null || rvPosts == null) return;
+        
+        // Find the most visible video post
+        PostAdapter.PostViewHolder mostVisibleVideoHolder = null;
+        float maxVisibility = 0;
+        
+        // Check all visible items
+        for (int i = 0; i < visibleCount; i++) {
+            int position = firstVisible + i;
+            if (position >= 0 && position < posts.size()) {
+                Post post = posts.get(position);
+                if (post.hasVideo()) {
+                    View view = layoutManager.findViewByPosition(position);
+                    if (view != null) {
+                        RecyclerView.ViewHolder holder = rvPosts.getChildViewHolder(view);
+                        if (holder instanceof PostAdapter.PostViewHolder) {
+                            PostAdapter.PostViewHolder videoHolder = (PostAdapter.PostViewHolder) holder;
+                            
+                            // Check visibility percentage
+                            android.graphics.Rect rect = new android.graphics.Rect();
+                            android.widget.VideoView videoView = view.findViewById(R.id.videoView);
+                            if (videoView != null && videoView.getVisibility() == View.VISIBLE) {
+                                if (videoView.getGlobalVisibleRect(rect)) {
+                                    int visibleHeight = rect.bottom - rect.top;
+                                    int totalHeight = videoView.getHeight();
+                                    if (totalHeight > 0) {
+                                        float visibility = (float) visibleHeight / totalHeight;
+                                        if (visibility > maxVisibility) {
+                                            maxVisibility = visibility;
+                                            mostVisibleVideoHolder = videoHolder;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Pause all videos first, then play the most visible one
+        for (int i = 0; i < visibleCount; i++) {
+            int position = firstVisible + i;
+            if (position >= 0 && position < posts.size()) {
+                Post post = posts.get(position);
+                if (post.hasVideo()) {
+                    View view = layoutManager.findViewByPosition(position);
+                    if (view != null) {
+                        RecyclerView.ViewHolder holder = rvPosts.getChildViewHolder(view);
+                        if (holder instanceof PostAdapter.PostViewHolder) {
+                            PostAdapter.PostViewHolder videoHolder = (PostAdapter.PostViewHolder) holder;
+                            if (videoHolder != mostVisibleVideoHolder) {
+                                videoHolder.pauseVideo();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Play the most visible video if visibility is > 50%
+        if (mostVisibleVideoHolder != null && maxVisibility > 0.5f) {
+            mostVisibleVideoHolder.checkAndPlayVideo();
+        }
     }
     
     @Override

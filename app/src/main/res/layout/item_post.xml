@@ -84,17 +84,46 @@
 
     </LinearLayout>
 
-    <!-- Post Image with Square Aspect Ratio -->
-    <ImageView
-        android:id="@+id/ivPostImage"
+    <!-- Post Media Container (Image or Video) -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:scaleType="centerCrop"
-        android:src="@android:drawable/ic_menu_gallery"
-        android:contentDescription="Post image"
-        android:adjustViewBounds="true"
-        android:maxHeight="1000dp"
-        android:minHeight="300dp" />
+        android:minHeight="300dp">
+        
+        <ImageView
+            android:id="@+id/ivPostImage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scaleType="centerCrop"
+            android:src="@android:drawable/ic_menu_gallery"
+            android:contentDescription="Post media"
+            android:adjustViewBounds="true"
+            android:maxHeight="1000dp"
+            android:minHeight="300dp" />
+        
+        <!-- VideoView for video playback -->
+        <VideoView
+            android:id="@+id/videoView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:visibility="gone" />
+        
+        <!-- Play button overlay for videos (shown when paused) -->
+        <ImageView
+            android:id="@+id/ivPlayButton"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_gravity="center"
+            android:src="@drawable/ic_play_circle"
+            android:background="#80000000"
+            android:padding="8dp"
+            android:contentDescription="Play video"
+            android:visibility="gone"
+            android:clickable="true"
+            android:focusable="true" />
+            
+    </FrameLayout>
 
     <!-- Actions: Like, Comment, Share, Save -->
     <LinearLayout
