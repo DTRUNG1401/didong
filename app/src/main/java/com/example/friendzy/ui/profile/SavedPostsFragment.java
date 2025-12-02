@@ -180,16 +180,19 @@ public class SavedPostsFragment extends Fragment implements PostAdapter.OnPostIn
         }
 
         // Perform actual like/unlike
-        postRepository.likePost(post.getPostId())
-                .addOnFailureListener(e -> {
-                    // Revert on failure
-                    post.setLiked(currentlyLiked);
-                    post.setLikeCount(currentlyLiked ? post.getLikeCount() + 1 : post.getLikeCount() - 1);
-                    if (postAdapter != null) {
-                        postAdapter.updatePost(position, post);
-                    }
-                    Toast.makeText(getContext(), "Failed to update like", Toast.LENGTH_SHORT).show();
-                });
+        com.google.android.gms.tasks.Task<Void> task = currentlyLiked 
+                ? postRepository.unlikePost(post.getPostId())
+                : postRepository.likePost(post.getPostId());
+        
+        task.addOnFailureListener(e -> {
+            // Revert on failure
+            post.setLiked(currentlyLiked);
+            post.setLikeCount(currentlyLiked ? post.getLikeCount() + 1 : post.getLikeCount() - 1);
+            if (postAdapter != null) {
+                postAdapter.updatePost(position, post);
+            }
+            Toast.makeText(getContext(), "Failed to " + (currentlyLiked ? "unlike" : "like") + " post", Toast.LENGTH_SHORT).show();
+        });
     }
 
     @Override

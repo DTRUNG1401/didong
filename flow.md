@@ -205,7 +205,7 @@
 - [x] Tạo màn hình danh sách conversations - ConversationsActivity với real-time updates
 - [x] Tạo màn hình chat 1-1 - ChatActivity với message bubbles
 - [x] Gửi tin nhắn text - Đã implement với real-time sync
-- [ ] Gửi ảnh/video trong chat - Chưa implement (có thể thêm sau)
+- [x] Gửi ảnh/video trong chat - Đã implement với upload to Firebase Storage
 - [x] Real-time messaging với Firestore - Đã implement với ListenerRegistration
 - [x] Typing indicator - Đã implement với real-time updates (3 seconds timeout)
 - [x] Seen message (đã xem) - Đã có markMessageAsRead() và markConversationAsRead()

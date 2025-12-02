@@ -30,13 +30,19 @@ public class ChatActivity extends AppCompatActivity {
     private static final String EXTRA_USER_ID = "user_id";
     private static final String EXTRA_USERNAME = "username";
     
+    private static final int PICK_IMAGE_REQUEST = 1;
+    private static final int PICK_VIDEO_REQUEST = 2;
+    private static final int PERMISSION_REQUEST_CODE = 100;
+    
     private MaterialToolbar toolbar;
     private RecyclerView rvMessages;
     private EditText etMessage;
-    private ImageButton btnSend;
+    private ImageButton btnSend, btnAttach;
     private ProgressBar progressBar;
     private View emptyStateLayout;
     private TextView tvTypingIndicator;
+    private View uploadProgressLayout;
+    private TextView tvUploadProgress;
     
     private MessageRepository messageRepository;
     private MessageAdapter messageAdapter;
@@ -81,9 +87,12 @@ public class ChatActivity extends AppCompatActivity {
         rvMessages = findViewById(R.id.rvMessages);
         etMessage = findViewById(R.id.etMessage);
         btnSend = findViewById(R.id.btnSend);
+        btnAttach = findViewById(R.id.btnAttach);
         progressBar = findViewById(R.id.progressBar);
         emptyStateLayout = findViewById(R.id.emptyStateLayout);
         tvTypingIndicator = findViewById(R.id.tvTypingIndicator);
+        uploadProgressLayout = findViewById(R.id.uploadProgressLayout);
+        tvUploadProgress = findViewById(R.id.tvUploadProgress);
         
         typingHandler = new android.os.Handler();
     }
@@ -100,6 +109,22 @@ public class ChatActivity extends AppCompatActivity {
     
     private void setupRecyclerView() {
         messageAdapter = new MessageAdapter(messages);
+        messageAdapter.setOnMessageClickListener(new MessageAdapter.OnMessageClickListener() {
+            @Override
+            public void onImageClick(String imageUrl) {
+                // Open image in full screen
+                Intent intent = MediaViewerActivity.createIntent(ChatActivity.this, imageUrl, "image");
+                startActivity(intent);
+            }
+            
+            @Override
+            public void onVideoClick(String videoUrl) {
+                // Open video in full screen
+                Intent intent = MediaViewerActivity.createIntent(ChatActivity.this, videoUrl, "video");
+                startActivity(intent);
+            }
+        });
+        
         LinearLayoutManager layoutManager = new LinearLayoutManager(this);
         layoutManager.setStackFromEnd(true); // Start from bottom
         rvMessages.setLayoutManager(layoutManager);
@@ -128,6 +153,159 @@ public class ChatActivity extends AppCompatActivity {
         
         btnSend.setOnClickListener(v -> sendMessage());
         btnSend.setEnabled(false);
+        
+        btnAttach.setOnClickListener(v -> showMediaOptions());
+    }
+    
+    private void showMediaOptions() {
+        String[] options = {"Choose Image", "Choose Video"};
+        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
+        builder.setTitle("Send Media")
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        pickImage();
+                    } else {
+                        pickVideo();
+                    }
+                })
+                .show();
+    }
+    
+    private void pickImage() {
+        if (checkPermissions()) {
+            Intent intent = new Intent(Intent.ACTION_PICK);
+            intent.setType("image/*");
+            startActivityForResult(intent, PICK_IMAGE_REQUEST);
+        } else {
+            requestPermissions();
+        }
+    }
+    
+    private void pickVideo() {
+        if (checkPermissions()) {
+            Intent intent = new Intent(Intent.ACTION_PICK);
+            intent.setType("video/*");
+            startActivityForResult(intent, PICK_VIDEO_REQUEST);
+        } else {
+            requestPermissions();
+        }
+    }
+    
+    private boolean checkPermissions() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            // Android 13+
+            return androidx.core.content.ContextCompat.checkSelfPermission(this,
+                    android.Manifest.permission.READ_MEDIA_IMAGES) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        } else {
+            // Android 12 and below
+            return androidx.core.content.ContextCompat.checkSelfPermission(this,
+                    android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        }
+    }
+    
+    private void requestPermissions() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            // Android 13+
+            androidx.core.app.ActivityCompat.requestPermissions(this,
+                    new String[]{
+                            android.Manifest.permission.READ_MEDIA_IMAGES,
+                            android.Manifest.permission.READ_MEDIA_VIDEO
+                    },
+                    PERMISSION_REQUEST_CODE);
+        } else {
+            // Android 12 and below
+            androidx.core.app.ActivityCompat.requestPermissions(this,
+                    new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE},
+                    PERMISSION_REQUEST_CODE);
+        }
+    }
+    
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @androidx.annotation.NonNull String[] permissions,
+                                           @androidx.annotation.NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        
+        if (requestCode == PERMISSION_REQUEST_CODE) {
+            if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                Toast.makeText(this, "Permission granted", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "Permission denied. Cannot access media files.", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+    
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        
+        if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+            android.net.Uri fileUri = data.getData();
+            
+            if (requestCode == PICK_IMAGE_REQUEST) {
+                sendImageMessage(fileUri);
+            } else if (requestCode == PICK_VIDEO_REQUEST) {
+                sendVideoMessage(fileUri);
+            }
+        }
+    }
+    
+    private void sendImageMessage(android.net.Uri imageUri) {
+        showUploadProgress("Uploading image...");
+        
+        messageRepository.uploadImage(imageUri, conversationId)
+                .addOnSuccessListener(imageUrl -> {
+                    messageRepository.sendImageMessage(conversationId, otherUserId, imageUrl)
+                            .addOnSuccessListener(messageId -> {
+                                hideUploadProgress();
+                                Log.d(TAG, "Image message sent: " + messageId);
+                            })
+                            .addOnFailureListener(e -> {
+                                hideUploadProgress();
+                                Log.e(TAG, "Error sending image message", e);
+                                Toast.makeText(this, "Failed to send image", Toast.LENGTH_SHORT).show();
+                            });
+                })
+                .addOnFailureListener(e -> {
+                    hideUploadProgress();
+                    Log.e(TAG, "Error uploading image", e);
+                    Toast.makeText(this, "Failed to upload image", Toast.LENGTH_SHORT).show();
+                });
+    }
+    
+    private void sendVideoMessage(android.net.Uri videoUri) {
+        showUploadProgress("Uploading video...");
+        
+        messageRepository.uploadVideo(videoUri, conversationId)
+                .addOnSuccessListener(videoUrl -> {
+                    messageRepository.sendVideoMessage(conversationId, otherUserId, videoUrl)
+                            .addOnSuccessListener(messageId -> {
+                                hideUploadProgress();
+                                Log.d(TAG, "Video message sent: " + messageId);
+                            })
+                            .addOnFailureListener(e -> {
+                                hideUploadProgress();
+                                Log.e(TAG, "Error sending video message", e);
+                                Toast.makeText(this, "Failed to send video", Toast.LENGTH_SHORT).show();
+                            });
+                })
+                .addOnFailureListener(e -> {
+                    hideUploadProgress();
+                    Log.e(TAG, "Error uploading video", e);
+                    Toast.makeText(this, "Failed to upload video", Toast.LENGTH_SHORT).show();
+                });
+    }
+    
+    private void showUploadProgress(String message) {
+        if (uploadProgressLayout != null) {
+            uploadProgressLayout.setVisibility(View.VISIBLE);
+            tvUploadProgress.setText(message);
+        }
+    }
+    
+    private void hideUploadProgress() {
+        if (uploadProgressLayout != null) {
+            uploadProgressLayout.setVisibility(View.GONE);
+        }
     }
     
     private void updateTypingIndicator(boolean isTyping) {

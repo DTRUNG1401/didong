@@ -140,6 +140,176 @@ public class MessageRepository {
     }
     
     /**
+     * Upload image to Firebase Storage
+     */
+    public Task<String> uploadImage(Uri imageUri, String conversationId) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        String fileName = "chat_image_" + System.currentTimeMillis() + ".jpg";
+        StorageReference imageRef = storage.getReference()
+                .child("messages")
+                .child(conversationId)
+                .child(fileName);
+        
+        return imageRef.putFile(imageUri)
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        throw task.getException();
+                    }
+                    return imageRef.getDownloadUrl();
+                })
+                .continueWith(task -> {
+                    if (task.isSuccessful()) {
+                        return task.getResult().toString();
+                    }
+                    throw task.getException();
+                });
+    }
+    
+    /**
+     * Upload video to Firebase Storage
+     */
+    public Task<String> uploadVideo(Uri videoUri, String conversationId) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        String fileName = "chat_video_" + System.currentTimeMillis() + ".mp4";
+        StorageReference videoRef = storage.getReference()
+                .child("messages")
+                .child(conversationId)
+                .child(fileName);
+        
+        return videoRef.putFile(videoUri)
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        throw task.getException();
+                    }
+                    return videoRef.getDownloadUrl();
+                })
+                .continueWith(task -> {
+                    if (task.isSuccessful()) {
+                        return task.getResult().toString();
+                    }
+                    throw task.getException();
+                });
+    }
+    
+    /**
+     * Send image message
+     */
+    public Task<String> sendImageMessage(String conversationId, String receiverId, String imageUrl) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        return firestore.collection(COLLECTION_USERS)
+                .document(currentUserId)
+                .get()
+                .continueWithTask(userTask -> {
+                    String senderName = "";
+                    String senderAvatarUrl = "";
+                    
+                    if (userTask.isSuccessful() && userTask.getResult() != null && userTask.getResult().exists()) {
+                        User currentUser = User.fromDocument(userTask.getResult());
+                        senderName = currentUser.getUsername();
+                        senderAvatarUrl = currentUser.getAvatarUrl();
+                    }
+                    
+                    Message message = new Message();
+                    message.setConversationId(conversationId);
+                    message.setSenderId(currentUserId);
+                    message.setSenderName(senderName);
+                    message.setSenderAvatarUrl(senderAvatarUrl);
+                    message.setReceiverId(receiverId);
+                    message.setImageUrl(imageUrl);
+                    message.setType(Message.MessageType.IMAGE);
+                    message.setCreatedAt(Timestamp.now());
+                    
+                    return firestore.collection(COLLECTION_MESSAGES)
+                            .add(message.toMap())
+                            .continueWithTask(addTask -> {
+                                if (!addTask.isSuccessful()) {
+                                    throw addTask.getException();
+                                }
+                                
+                                String messageId = addTask.getResult().getId();
+                                addTask.getResult().update("messageId", messageId);
+                                
+                                Map<String, Object> conversationUpdate = new HashMap<>();
+                                conversationUpdate.put("lastMessage", "📷 Photo");
+                                conversationUpdate.put("lastMessageSenderId", currentUserId);
+                                conversationUpdate.put("lastMessageTime", Timestamp.now());
+                                
+                                return firestore.collection(COLLECTION_CONVERSATIONS)
+                                        .document(conversationId)
+                                        .update(conversationUpdate)
+                                        .continueWith(updateTask -> messageId);
+                            });
+                });
+    }
+    
+    /**
+     * Send video message
+     */
+    public Task<String> sendVideoMessage(String conversationId, String receiverId, String videoUrl) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        return firestore.collection(COLLECTION_USERS)
+                .document(currentUserId)
+                .get()
+                .continueWithTask(userTask -> {
+                    String senderName = "";
+                    String senderAvatarUrl = "";
+                    
+                    if (userTask.isSuccessful() && userTask.getResult() != null && userTask.getResult().exists()) {
+                        User currentUser = User.fromDocument(userTask.getResult());
+                        senderName = currentUser.getUsername();
+                        senderAvatarUrl = currentUser.getAvatarUrl();
+                    }
+                    
+                    Message message = new Message();
+                    message.setConversationId(conversationId);
+                    message.setSenderId(currentUserId);
+                    message.setSenderName(senderName);
+                    message.setSenderAvatarUrl(senderAvatarUrl);
+                    message.setReceiverId(receiverId);
+                    message.setVideoUrl(videoUrl);
+                    message.setType(Message.MessageType.VIDEO);
+                    message.setCreatedAt(Timestamp.now());
+                    
+                    return firestore.collection(COLLECTION_MESSAGES)
+                            .add(message.toMap())
+                            .continueWithTask(addTask -> {
+                                if (!addTask.isSuccessful()) {
+                                    throw addTask.getException();
+                                }
+                                
+                                String messageId = addTask.getResult().getId();
+                                addTask.getResult().update("messageId", messageId);
+                                
+                                Map<String, Object> conversationUpdate = new HashMap<>();
+                                conversationUpdate.put("lastMessage", "🎥 Video");
+                                conversationUpdate.put("lastMessageSenderId", currentUserId);
+                                conversationUpdate.put("lastMessageTime", Timestamp.now());
+                                
+                                return firestore.collection(COLLECTION_CONVERSATIONS)
+                                        .document(conversationId)
+                                        .update(conversationUpdate)
+                                        .continueWith(updateTask -> messageId);
+                            });
+                });
+    }
+    
+    /**
      * Send text message
      */
     public Task<String> sendMessage(String conversationId, String receiverId, String text) {

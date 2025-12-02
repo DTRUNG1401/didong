@@ -95,6 +95,33 @@
             android:textStyle="italic"
             android:visibility="gone" />
 
+        <!-- Upload Progress -->
+        <LinearLayout
+            android:id="@+id/uploadProgressLayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_above="@id/inputContainer"
+            android:orientation="horizontal"
+            android:padding="12dp"
+            android:background="@color/white"
+            android:gravity="center_vertical"
+            android:visibility="gone">
+
+            <ProgressBar
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginEnd="12dp" />
+
+            <TextView
+                android:id="@+id/tvUploadProgress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Uploading..."
+                android:textSize="14sp"
+                android:textColor="@color/text_secondary" />
+
+        </LinearLayout>
+
         <!-- Input Container -->
         <LinearLayout
             android:id="@+id/inputContainer"
@@ -106,6 +133,15 @@
             android:background="@color/white"
             android:elevation="4dp"
             android:gravity="center_vertical">
+
+            <ImageButton
+                android:id="@+id/btnAttach"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="4dp"
+                android:src="@drawable/ic_attach"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Attach media" />
 
             <EditText
                 android:id="@+id/etMessage"

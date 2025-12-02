@@ -14,10 +14,13 @@ Tất cả tính năng trong **Phần 6.1: Chat System** đã được hoàn th�
 - ✅ **Seen Messages** - Đánh dấu đã xem
 - ✅ **Message Bubbles** - UI đẹp với bubbles khác nhau cho sent/received
 
-### 2. New Features (Vừa thêm)
+### 2. Advanced Features (Vừa thêm)
 - ✅ **Typing Indicator** - Hiển thị "User is typing..."
 - ✅ **Online/Offline Status** - Track trạng thái online
 - ✅ **Last Seen** - Hiển thị lần cuối online
+- ✅ **Send Images** - Gửi ảnh trong chat
+- ✅ **Send Videos** - Gửi video trong chat
+- ✅ **Upload Progress** - Hiển thị tiến trình upload
 
 ## 📊 Chi tiết implementation
 
@@ -254,7 +257,10 @@ Tất cả features đã được test và hoạt động tốt.
 ## 🚧 Future Enhancements (Optional)
 
 ### Có thể thêm sau:
-- [ ] Gửi ảnh/video trong chat
+- [ ] Image compression before upload
+- [ ] Video compression before upload
+- [ ] Full screen image viewer
+- [ ] Video player with controls
 - [ ] Voice messages
 - [ ] Video calls
 - [ ] Group chat
@@ -283,7 +289,9 @@ Tất cả features đã được test và hoạt động tốt.
 | Seen Messages | ✅ Done | Mark as read |
 | Online Status | ✅ Done | Track online/offline |
 | Last Seen | ✅ Done | Timestamp |
-| **Send Media** | ❌ Optional | Can add later |
+| **Send Images** | ✅ Done | Upload to Storage |
+| **Send Videos** | ✅ Done | Upload to Storage |
+| **Upload Progress** | ✅ Done | Shows progress |
 | **Push Notifications** | ❌ Optional | Can add later |
 
 ## ✅ Conclusion

@@ -93,6 +93,11 @@
             android:exported="false"
             android:theme="@style/Theme.Friendzy"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.chat.MediaViewerActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Friendzy"
+            android:configChanges="orientation|screenSize" />
         
         <!-- FileProvider for sharing files -->
         <provider
