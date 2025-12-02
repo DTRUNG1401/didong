@@ -105,43 +105,35 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
     
     private void setupRecyclerView() {
         postAdapter = new PostAdapter(posts, this);
-        rvPosts.setLayoutManager(new LinearLayoutManager(getContext()));
+        
+        // Optimize RecyclerView for better performance
+        LinearLayoutManager layoutManager = new LinearLayoutManager(getContext());
+        rvPosts.setLayoutManager(layoutManager);
         rvPosts.setAdapter(postAdapter);
         
-        // Load more when scrolling to bottom and handle video auto-play
+        // Performance optimizations
+        rvPosts.setHasFixedSize(true); // Items have fixed size
+        rvPosts.setItemViewCacheSize(20); // Cache more items
+        rvPosts.setDrawingCacheEnabled(true);
+        rvPosts.setDrawingCacheQuality(View.DRAWING_CACHE_QUALITY_HIGH);
+        
+        // Load more when scrolling to bottom (NO video auto-play)
         rvPosts.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                 super.onScrolled(recyclerView, dx, dy);
                 
-                LinearLayoutManager layoutManager = (LinearLayoutManager) recyclerView.getLayoutManager();
                 if (layoutManager != null) {
                     int visibleItemCount = layoutManager.getChildCount();
                     int totalItemCount = layoutManager.getItemCount();
                     int firstVisibleItemPosition = layoutManager.findFirstVisibleItemPosition();
                     
+                    // Only handle pagination - NO video playback checking
                     if (!isLoading && !isLastPage) {
                         if ((visibleItemCount + firstVisibleItemPosition) >= totalItemCount
                                 && firstVisibleItemPosition >= 0) {
                             loadMorePosts();
                         }
-                    }
-                    
-                    // Handle video auto-play: play the most visible video
-                    handleVideoPlayback(layoutManager, firstVisibleItemPosition, visibleItemCount);
-                }
-            }
-            
-            @Override
-            public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
-                super.onScrollStateChanged(recyclerView, newState);
-                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                    // When scrolling stops, check and play visible videos
-                    LinearLayoutManager layoutManager = (LinearLayoutManager) recyclerView.getLayoutManager();
-                    if (layoutManager != null) {
-                        int firstVisibleItemPosition = layoutManager.findFirstVisibleItemPosition();
-                        int visibleItemCount = layoutManager.getChildCount();
-                        handleVideoPlayback(layoutManager, firstVisibleItemPosition, visibleItemCount);
                     }
                 }
             }
@@ -639,100 +631,8 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
         onUsernameClick(post);
     }
     
-    private void handleVideoPlayback(LinearLayoutManager layoutManager, int firstVisible, int visibleCount) {
-        if (postAdapter == null || rvPosts == null) return;
-        
-        // Find the most visible video
-        PostAdapter.PostViewHolder mostVisibleVideoHolder = null;
-        int maxVisibility = 0;
-        
-        for (int i = 0; i < visibleCount; i++) {
-            int position = firstVisible + i;
-            if (position >= 0 && position < posts.size()) {
-                Post post = posts.get(position);
-                if (post.hasVideo()) {
-                    View view = layoutManager.findViewByPosition(position);
-                    if (view != null) {
-                        RecyclerView.ViewHolder holder = rvPosts.getChildViewHolder(view);
-                        if (holder instanceof PostAdapter.PostViewHolder) {
-                            PostAdapter.PostViewHolder videoHolder = (PostAdapter.PostViewHolder) holder;
-                            
-                            // Prepare video if not prepared yet
-                            videoHolder.checkAndPlayVideo();
-                            
-                            // Check visibility percentage
-                            int visibility = videoHolder.getVideoVisibilityPercentage();
-                            if (visibility > maxVisibility && visibility >= 50) {
-                                maxVisibility = visibility;
-                                mostVisibleVideoHolder = videoHolder;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        
-        // Play only the most visible video
-        if (mostVisibleVideoHolder != null) {
-            postAdapter.playVideo(mostVisibleVideoHolder);
-        } else {
-            // No video is visible enough, pause current video
-            postAdapter.pauseCurrentVideo();
-        }
-        
-        // Prefetch video cho các bài sắp xuất hiện (ví dụ 1 bài phía dưới vùng nhìn thấy)
-        int startPrefetch = firstVisible + visibleCount;
-        if (startPrefetch < 0 || startPrefetch >= posts.size()) return;
-
-        // Prefetch tối đa 2 bài có video phía dưới
-        int endPrefetch = Math.min(posts.size(), startPrefetch + 2);
-        for (int pos = startPrefetch; pos < endPrefetch; pos++) {
-            Post post = posts.get(pos);
-            if (post != null && post.hasVideo() && post.getVideoUrl() != null && !post.getVideoUrl().isEmpty()) {
-                try {
-                    Uri uri = Uri.parse(post.getVideoUrl());
-                    prefetchVideo(rvPosts.getContext(), uri);
-                } catch (Exception e) {
-                    Log.e(TAG, "Error prefetching video for post at position " + pos, e);
-                }
-                // Prefetch 1 video là đủ, tránh tải quá nhiều
-                break;
-            }
-        }
-    }
-
-    /**
-     * Prefetch video bằng cách tạo ExoPlayer tạm thời, prepare với cache rồi release khi sẵn sàng.
-     */
-    private void prefetchVideo(android.content.Context context, Uri uri) {
-        try {
-            ExoPlayer prefetchPlayer = VideoPlayerManager.createPlayer(context.getApplicationContext());
-            MediaSource mediaSource = VideoPlayerManager.buildMediaSource(context.getApplicationContext(), uri);
-            prefetchPlayer.setMediaSource(mediaSource);
-            prefetchPlayer.setPlayWhenReady(false);
-            prefetchPlayer.addListener(new Player.Listener() {
-                @Override
-                public void onPlaybackStateChanged(int playbackState) {
-                    if (playbackState == Player.STATE_READY
-                            || playbackState == Player.STATE_ENDED) {
-                        try {
-                            prefetchPlayer.release();
-                        } catch (Exception ignored) {}
-                    }
-                }
-
-                @Override
-                public void onPlayerError(@NonNull androidx.media3.common.PlaybackException error) {
-                    try {
-                        prefetchPlayer.release();
-                    } catch (Exception ignored) {}
-                }
-            });
-            prefetchPlayer.prepare();
-        } catch (Exception e) {
-            Log.e(TAG, "Error starting video prefetch", e);
-        }
-    }
+    // REMOVED: handleVideoPlayback() and prefetchVideo() methods
+    // These were causing lag when scrolling. Videos now only play when user clicks.
     
     @Override
     public void onPostClick(Post post) {
