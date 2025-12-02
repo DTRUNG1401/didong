@@ -117,7 +117,7 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
         rvPosts.setDrawingCacheEnabled(true);
         rvPosts.setDrawingCacheQuality(View.DRAWING_CACHE_QUALITY_HIGH);
         
-        // Load more when scrolling to bottom (NO video auto-play)
+        // Load more when scrolling to bottom + Auto-pause video when scrolled away
         rvPosts.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
@@ -128,13 +128,16 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
                     int totalItemCount = layoutManager.getItemCount();
                     int firstVisibleItemPosition = layoutManager.findFirstVisibleItemPosition();
                     
-                    // Only handle pagination - NO video playback checking
+                    // Handle pagination
                     if (!isLoading && !isLastPage) {
                         if ((visibleItemCount + firstVisibleItemPosition) >= totalItemCount
                                 && firstVisibleItemPosition >= 0) {
                             loadMorePosts();
                         }
                     }
+                    
+                    // Auto-pause video when scrolled out of view
+                    checkAndPauseInvisibleVideos(layoutManager, firstVisibleItemPosition, visibleItemCount);
                 }
             }
         });
@@ -633,6 +636,47 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
     
     // REMOVED: handleVideoPlayback() and prefetchVideo() methods
     // These were causing lag when scrolling. Videos now only play when user clicks.
+    
+    /**
+     * Check and pause videos that are no longer visible on screen
+     */
+    private void checkAndPauseInvisibleVideos(LinearLayoutManager layoutManager, int firstVisible, int visibleCount) {
+        if (postAdapter == null || rvPosts == null) return;
+        
+        // Get currently playing video holder
+        PostAdapter.PostViewHolder currentlyPlaying = postAdapter.getCurrentlyPlayingHolder();
+        if (currentlyPlaying == null) return; // No video is playing
+        
+        // Get the itemView of currently playing holder
+        View playingItemView = currentlyPlaying.itemView;
+        if (playingItemView == null) return;
+        
+        // Check if the playing video's itemView is still visible enough
+        android.graphics.Rect rect = new android.graphics.Rect();
+        boolean isVisible = playingItemView.getGlobalVisibleRect(rect);
+        
+        if (!isVisible) {
+            // Completely out of view - pause immediately
+            Log.d(TAG, "Video completely out of view - pausing");
+            postAdapter.pauseCurrentVideo();
+            return;
+        }
+        
+        // Calculate visibility percentage
+        int visibleHeight = rect.bottom - rect.top;
+        int totalHeight = playingItemView.getHeight();
+        
+        if (totalHeight > 0) {
+            int visibilityPercent = (visibleHeight * 100) / totalHeight;
+            Log.d(TAG, "Video visibility: " + visibilityPercent + "%");
+            
+            // Pause if less than 30% visible
+            if (visibilityPercent < 30) {
+                Log.d(TAG, "Video less than 30% visible - pausing");
+                postAdapter.pauseCurrentVideo();
+            }
+        }
+    }
     
     @Override
     public void onPostClick(Post post) {

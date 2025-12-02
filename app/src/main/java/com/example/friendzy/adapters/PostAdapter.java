@@ -300,6 +300,8 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     ivPlayButton.setVisibility(View.GONE);
                     if (playerView != null) {
                         playerView.setVisibility(View.VISIBLE);
+                        // Notify adapter that this video is now playing
+                        adapter.playVideo(this);
                         setupPlayerAndPlay(post);
                     }
                 });
@@ -310,6 +312,8 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     ivPlayButton.setVisibility(View.GONE);
                     if (playerView != null) {
                         playerView.setVisibility(View.VISIBLE);
+                        // Notify adapter that this video is now playing
+                        adapter.playVideo(this);
                         setupPlayerAndPlay(post);
                     }
                 });
