@@ -148,9 +148,16 @@ public class ImageUtils {
             originalBitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, baos);
             byte[] imageBytes = baos.toByteArray();
             
-            // Save to temp file
-            File tempFile = File.createTempFile("compressed_", ".jpg", 
-                    new File(android.os.Environment.getExternalStorageDirectory(), "temp"));
+            // Save to temp file in the same directory as original
+            File originalFile = new File(imagePath);
+            File parentDir = originalFile.getParentFile();
+            if (parentDir == null || !parentDir.exists()) {
+                // Fallback to external storage Pictures directory
+                parentDir = android.os.Environment.getExternalStoragePublicDirectory(
+                        android.os.Environment.DIRECTORY_PICTURES);
+            }
+            
+            File tempFile = File.createTempFile("compressed_", ".jpg", parentDir);
             FileOutputStream fos = new FileOutputStream(tempFile);
             fos.write(imageBytes);
             fos.close();

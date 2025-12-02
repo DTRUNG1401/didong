@@ -86,26 +86,24 @@
 
     <!-- Post Media Container (Image or Video) -->
     <FrameLayout
+        android:id="@+id/mediaContainer"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="300dp">
+        android:layout_height="wrap_content">
         
         <ImageView
             android:id="@+id/ivPostImage"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:scaleType="centerCrop"
-            android:src="@android:drawable/ic_menu_gallery"
+            android:scaleType="fitCenter"
             android:contentDescription="Post media"
             android:adjustViewBounds="true"
-            android:maxHeight="1000dp"
-            android:minHeight="300dp" />
+            android:maxHeight="800dp" />
         
         <!-- PlayerView (ExoPlayer) for video playback -->
         <androidx.media3.ui.PlayerView
             android:id="@+id/playerView"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="300dp"
             android:layout_gravity="center"
             android:visibility="gone"
             app:use_controller="false"

@@ -130,7 +130,7 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         private PlayerView playerView;
         private ExoPlayer exoPlayer;
         private TextView tvUsername, tvLikesCount, tvCaption, tvCaptionNoImage, tvViewComments, tvTimeAgo;
-        private View captionLayoutNoImage, captionLayoutWithImage;
+        private View captionLayoutNoImage, captionLayoutWithImage, mediaContainer;
         private ImageButton btnLike, btnComment, btnShare, btnSave, btnMore;
         private Post currentPost;
         private boolean isVideoPlaying = false;
@@ -159,6 +159,7 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             ivPostImage = itemView.findViewById(R.id.ivPostImage);
             playerView = itemView.findViewById(R.id.playerView);
             ivPlayButton = itemView.findViewById(R.id.ivPlayButton);
+            mediaContainer = itemView.findViewById(R.id.mediaContainer);
             tvUsername = itemView.findViewById(R.id.tvUsername);
             tvLikesCount = itemView.findViewById(R.id.tvLikesCount);
             tvCaption = itemView.findViewById(R.id.tvCaption);
@@ -198,24 +199,23 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             // Load avatar with optimization
             ImageLoader.loadAvatar(post.getUserAvatarUrl(), ivAvatar);
             
-            // Load post media (image or video) with square aspect ratio (Instagram-style)
+            // Load post media (image or video) - fit to content
             boolean hasImage = post.hasImages() && post.getImageUrls().size() > 0;
             boolean hasVideo = post.hasVideo() && post.getVideoUrl() != null && !post.getVideoUrl().isEmpty();
             
             if (hasImage) {
-                // Show image
+                // Show image - fit to content
+                mediaContainer.setVisibility(View.VISIBLE);
                 ivPostImage.setVisibility(View.VISIBLE);
                 ivPlayButton.setVisibility(View.GONE);
+                if (playerView != null) {
+                    playerView.setVisibility(View.GONE);
+                }
                 
-                // Set square aspect ratio (1:1) for Instagram-style posts
-                ivPostImage.post(() -> {
-                    int width = ivPostImage.getWidth();
-                    if (width > 0) {
-                        ViewGroup.LayoutParams params = ivPostImage.getLayoutParams();
-                        params.height = width; // Square aspect ratio
-                        ivPostImage.setLayoutParams(params);
-                    }
-                });
+                // Reset to wrap_content to fit image naturally
+                ViewGroup.LayoutParams params = ivPostImage.getLayoutParams();
+                params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                ivPostImage.setLayoutParams(params);
                 
                 ImageLoader.loadPostImage(post.getImageUrls().get(0), ivPostImage);
                 
@@ -226,7 +226,8 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     }
                 });
             } else if (hasVideo) {
-                // Show video with ExoPlayer
+                // Show video with ExoPlayer - fit to content
+                mediaContainer.setVisibility(View.VISIBLE);
                 currentPost = post;
                 ivPostImage.setVisibility(View.GONE);
                 if (playerView != null) {
@@ -234,9 +235,13 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     setupPlayer(post);
                 }
             } else {
-                // No media
+                // No media - hide container completely
+                mediaContainer.setVisibility(View.GONE);
                 ivPostImage.setVisibility(View.GONE);
                 ivPlayButton.setVisibility(View.GONE);
+                if (playerView != null) {
+                    playerView.setVisibility(View.GONE);
+                }
             }
             
             // Set likes count
@@ -529,12 +534,13 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 exoPlayer.setMediaSource(mediaSource);
                 exoPlayer.prepare();
                 
-                // Set square aspect ratio
+                // Set video height based on 16:9 aspect ratio
                 playerView.post(() -> {
                     int width = playerView.getWidth();
                     if (width > 0) {
                         ViewGroup.LayoutParams params = playerView.getLayoutParams();
-                        params.height = width; // Square aspect ratio
+                        // 16:9 aspect ratio for video
+                        params.height = (int) (width * 9.0 / 16.0);
                         playerView.setLayoutParams(params);
                     }
                 });
@@ -542,8 +548,26 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 exoPlayer.addListener(new Player.Listener() {
                     @Override
                     public void onPlaybackStateChanged(int playbackState) {
-                        if (playbackState == Player.STATE_READY && isVideoVisible()) {
-                            playVideo();
+                        if (playbackState == Player.STATE_READY) {
+                            // Adjust height based on actual video dimensions
+                            androidx.media3.common.VideoSize videoSize = exoPlayer.getVideoSize();
+                            if (videoSize.width > 0 && videoSize.height > 0) {
+                                int width = playerView.getWidth();
+                                if (width > 0) {
+                                    ViewGroup.LayoutParams params = playerView.getLayoutParams();
+                                    // Calculate height based on video aspect ratio
+                                    params.height = (int) (width * videoSize.height / (float) videoSize.width);
+                                    // Limit max height
+                                    if (params.height > 800) {
+                                        params.height = 800;
+                                    }
+                                    playerView.setLayoutParams(params);
+                                }
+                            }
+                            
+                            if (isVideoVisible()) {
+                                playVideo();
+                            }
                         }
                     }
 
