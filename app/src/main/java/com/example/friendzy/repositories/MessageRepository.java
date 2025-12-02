@@ -4,7 +4,9 @@ import android.net.Uri;
 import android.util.Log;
 import com.example.friendzy.models.Conversation;
 import com.example.friendzy.models.Message;
+import com.example.friendzy.models.Notification;
 import com.example.friendzy.models.User;
+import com.example.friendzy.utils.NotificationHelper;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.Timestamp;
@@ -33,11 +35,13 @@ public class MessageRepository {
     private final FirebaseFirestore firestore;
     private final FirebaseAuth auth;
     private final FirebaseStorage storage;
+    private final NotificationRepository notificationRepository;
     
     public MessageRepository() {
         this.firestore = FirebaseFirestore.getInstance();
         this.auth = FirebaseAuth.getInstance();
         this.storage = FirebaseStorage.getInstance();
+        this.notificationRepository = new NotificationRepository();
     }
     
     /**
@@ -281,6 +285,9 @@ public class MessageRepository {
                     message.setType(Message.MessageType.IMAGE);
                     message.setCreatedAt(Timestamp.now());
                     
+                    final String finalSenderName = senderName;
+                    final String finalSenderAvatarUrl = senderAvatarUrl;
+                    
                     return firestore.collection(COLLECTION_MESSAGES)
                             .add(message.toMap())
                             .continueWithTask(addTask -> {
@@ -299,7 +306,22 @@ public class MessageRepository {
                                 return firestore.collection(COLLECTION_CONVERSATIONS)
                                         .document(conversationId)
                                         .update(conversationUpdate)
-                                        .continueWith(updateTask -> messageId);
+                                        .continueWith(updateTask -> {
+                                            // Create notification in Firestore
+                                            createMessageNotification(receiverId, finalSenderName, 
+                                                finalSenderAvatarUrl, "📷 Photo", conversationId);
+                                            
+                                            // Send push notification
+                                            NotificationHelper.sendMessageNotification(
+                                                receiverId,
+                                                finalSenderName,
+                                                "📷 Photo",
+                                                "IMAGE",
+                                                conversationId,
+                                                currentUserId
+                                            );
+                                            return messageId;
+                                        });
                             });
                 });
     }
@@ -325,6 +347,9 @@ public class MessageRepository {
                         senderName = currentUser.getUsername();
                         senderAvatarUrl = currentUser.getAvatarUrl();
                     }
+                    
+                    final String finalSenderName = senderName;
+                    final String finalSenderAvatarUrl = senderAvatarUrl;
                     
                     Message message = new Message();
                     message.setConversationId(conversationId);
@@ -355,7 +380,22 @@ public class MessageRepository {
                                 return firestore.collection(COLLECTION_CONVERSATIONS)
                                         .document(conversationId)
                                         .update(conversationUpdate)
-                                        .continueWith(updateTask -> messageId);
+                                        .continueWith(updateTask -> {
+                                            // Create notification in Firestore
+                                            createMessageNotification(receiverId, finalSenderName, 
+                                                finalSenderAvatarUrl, "🎥 Video", conversationId);
+                                            
+                                            // Send push notification
+                                            NotificationHelper.sendMessageNotification(
+                                                receiverId,
+                                                finalSenderName,
+                                                "🎥 Video",
+                                                "VIDEO",
+                                                conversationId,
+                                                currentUserId
+                                            );
+                                            return messageId;
+                                        });
                             });
                 });
     }
@@ -382,6 +422,9 @@ public class MessageRepository {
                         senderName = currentUser.getUsername();
                         senderAvatarUrl = currentUser.getAvatarUrl();
                     }
+                    
+                    final String finalSenderName = senderName;
+                    final String finalSenderAvatarUrl = senderAvatarUrl;
                     
                     // Create message
                     Message message = new Message();
@@ -416,7 +459,22 @@ public class MessageRepository {
                                 return firestore.collection(COLLECTION_CONVERSATIONS)
                                         .document(conversationId)
                                         .update(conversationUpdate)
-                                        .continueWith(updateTask -> messageId);
+                                        .continueWith(updateTask -> {
+                                            // Create notification in Firestore
+                                            createMessageNotification(receiverId, finalSenderName, 
+                                                finalSenderAvatarUrl, text, conversationId);
+                                            
+                                            // Send push notification
+                                            NotificationHelper.sendMessageNotification(
+                                                receiverId,
+                                                finalSenderName,
+                                                text,
+                                                "TEXT",
+                                                conversationId,
+                                                currentUserId
+                                            );
+                                            return messageId;
+                                        });
                             });
                 });
     }
@@ -668,6 +726,28 @@ public class MessageRepository {
                         listener.onConversationUpdated(conversation);
                     }
                 });
+    }
+    
+    /**
+     * Helper: Tạo notification cho tin nhắn mới
+     */
+    private void createMessageNotification(String receiverId, String senderName, String senderAvatarUrl, 
+                                          String messageText, String conversationId) {
+        Notification notification = new Notification();
+        notification.setUserId(receiverId);
+        notification.setFromUserId(auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : "");
+        notification.setFromUserName(senderName);
+        notification.setFromUserAvatarUrl(senderAvatarUrl);
+        notification.setType(Notification.NotificationType.MESSAGE);
+        notification.setTitle("New message from " + senderName);
+        notification.setMessage(messageText);
+        notification.setReferenceId(conversationId);
+        
+        notificationRepository.createNotification(notification)
+                .addOnSuccessListener(notificationId -> 
+                    Log.d(TAG, "Notification created: " + notificationId))
+                .addOnFailureListener(e -> 
+                    Log.e(TAG, "Error creating notification", e));
     }
     
     // Listener interfaces

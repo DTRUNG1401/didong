@@ -14,6 +14,7 @@ import com.example.friendzy.R;
 import com.example.friendzy.auth.AuthRepository;
 import com.example.friendzy.models.User;
 import com.example.friendzy.repositories.UserRepository;
+import com.example.friendzy.utils.FcmTokenManager;
 import com.example.friendzy.utils.LocaleHelper;
 import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
@@ -320,6 +321,9 @@ public class LoginActivity extends AppCompatActivity {
     }
     
     private void navigateToMain() {
+        // Refresh FCM token after login
+        FcmTokenManager.refreshFcmToken();
+        
         Intent intent = new Intent(LoginActivity.this, com.example.friendzy.MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);

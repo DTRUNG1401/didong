@@ -15,6 +15,7 @@ import com.example.friendzy.R;
 import com.example.friendzy.auth.AuthRepository;
 import com.example.friendzy.ui.auth.LoginActivity;
 import com.example.friendzy.ui.settings.LanguageSelectionActivity;
+import com.example.friendzy.utils.FcmTokenManager;
 import com.example.friendzy.utils.LocaleHelper;
 import com.google.android.material.appbar.MaterialToolbar;
 import java.util.ArrayList;
@@ -175,6 +176,9 @@ public class SettingsActivity extends AppCompatActivity {
     }
     
     private void logout() {
+        // Clear FCM token before logout
+        FcmTokenManager.clearFcmToken();
+        
         // Sign out is synchronous, no need for callback
         authRepository.signOut();
         

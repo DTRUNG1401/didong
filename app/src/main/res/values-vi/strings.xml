@@ -268,4 +268,11 @@
     <string name="send_message">Gửi tin nhắn</string>
     <string name="cancel_reply">Hủy trả lời</string>
     <string name="more_options">Tùy chọn khác</string>
+    
+    <!-- Push Notifications -->
+    <string name="notification_channel_messages_name">Tin nhắn</string>
+    <string name="notification_channel_messages_desc">Thông báo cho tin nhắn mới</string>
+    <string name="notification_new_message">Tin nhắn mới từ %1$s</string>
+    <string name="notification_new_image">📷 Ảnh</string>
+    <string name="notification_new_video">🎥 Video</string>
 </resources>

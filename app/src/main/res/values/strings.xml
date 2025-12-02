@@ -266,4 +266,11 @@
     <string name="send_message">Send message</string>
     <string name="cancel_reply">Cancel reply</string>
     <string name="more_options">More options</string>
+    
+    <!-- Push Notifications -->
+    <string name="notification_channel_messages_name">Messages</string>
+    <string name="notification_channel_messages_desc">Notifications for new messages</string>
+    <string name="notification_new_message">New message from %1$s</string>
+    <string name="notification_new_image">📷 Photo</string>
+    <string name="notification_new_video">🎥 Video</string>
 </resources>

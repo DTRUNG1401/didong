@@ -20,6 +20,7 @@ import com.example.friendzy.ui.notifications.NotificationsFragment;
 import com.example.friendzy.ui.SampleDataActivity;
 import com.example.friendzy.ui.profile.ProfileActivity;
 import com.example.friendzy.ui.search.SearchFragment;
+import com.example.friendzy.utils.FcmTokenManager;
 import com.example.friendzy.utils.LocaleHelper;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.navigation.NavigationBarView;
@@ -33,6 +34,8 @@ public class MainActivity extends AppCompatActivity {
     private Fragment currentFragment;
     private LinearLayout searchContainer;
     private View logoView;
+    private com.example.friendzy.repositories.MessageRepository messageRepository;
+    private com.google.firebase.firestore.ListenerRegistration unreadMessagesListener;
     
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -56,13 +59,18 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         
         userRepository = new UserRepository();
+        messageRepository = new com.example.friendzy.repositories.MessageRepository();
         
         initViews();
         setupBottomNavigation();
         setupSearchBar();
+        setupUnreadMessagesBadge();
         
         // Kiểm tra và tạo user document nếu chưa có (trong background)
         checkAndCreateUserProfileInBackground();
+        
+        // Refresh FCM token
+        FcmTokenManager.refreshFcmToken();
         
         // Load default fragment (Home)
         if (savedInstanceState == null) {
@@ -209,6 +217,52 @@ public class MainActivity extends AppCompatActivity {
         }
     }
     
+    /**
+     * Setup badge for unread messages
+     */
+    private void setupUnreadMessagesBadge() {
+        if (authRepository.getCurrentUser() == null) {
+            return;
+        }
+        
+        String currentUserId = authRepository.getCurrentUser().getUid();
+        
+        // Listen to messages to count unread messages
+        unreadMessagesListener = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                .collection("messages")
+                .whereEqualTo("receiverId", currentUserId)
+                .whereEqualTo("isRead", false)
+                .addSnapshotListener((snapshots, error) -> {
+                    if (error != null) {
+                        Log.e(TAG, "Error listening to unread messages for badge", error);
+                        return;
+                    }
+                    
+                    if (snapshots != null) {
+                        int unreadCount = snapshots.size();
+                        updateChatBadge(unreadCount);
+                    }
+                });
+    }
+    
+    /**
+     * Update chat badge with unread count
+     */
+    private void updateChatBadge(int count) {
+        if (bottomNavigation != null) {
+            com.google.android.material.badge.BadgeDrawable badge = 
+                    bottomNavigation.getOrCreateBadge(R.id.nav_chat);
+            
+            if (count > 0) {
+                badge.setVisible(true);
+                badge.setNumber(count);
+                badge.setBackgroundColor(getResources().getColor(R.color.error, null));
+            } else {
+                badge.setVisible(false);
+            }
+        }
+    }
+    
     @Override
     public void onBackPressed() {
         // If on Home fragment, exit app
@@ -217,6 +271,15 @@ public class MainActivity extends AppCompatActivity {
         } else {
             // Navigate back to Home
             bottomNavigation.setSelectedItemId(R.id.nav_home);
+        }
+    }
+    
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // Clean up listener
+        if (unreadMessagesListener != null) {
+            unreadMessagesListener.remove();
         }
     }
 }

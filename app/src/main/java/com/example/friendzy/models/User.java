@@ -26,6 +26,7 @@ public class User {
     private Timestamp updatedAt;
     private Timestamp lastSeen;
     private boolean isOnline;
+    private String fcmToken;
     
     // Default constructor for Firestore
     public User() {
@@ -67,6 +68,7 @@ public class User {
         user.setUpdatedAt(document.getTimestamp("updatedAt"));
         user.setLastSeen(document.getTimestamp("lastSeen"));
         user.setOnline(document.getBoolean("isOnline") != null ? document.getBoolean("isOnline") : false);
+        user.setFcmToken(document.getString("fcmToken"));
         return user;
     }
     
@@ -90,6 +92,9 @@ public class User {
             map.put("lastSeen", lastSeen);
         }
         map.put("isOnline", isOnline);
+        if (fcmToken != null) {
+            map.put("fcmToken", fcmToken);
+        }
         return map;
     }
     
@@ -212,5 +217,13 @@ public class User {
     
     public void setOnline(boolean online) {
         isOnline = online;
+    }
+    
+    public String getFcmToken() {
+        return fcmToken;
+    }
+    
+    public void setFcmToken(String fcmToken) {
+        this.fcmToken = fcmToken;
     }
 }
