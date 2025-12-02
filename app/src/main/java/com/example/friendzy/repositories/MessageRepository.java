@@ -770,7 +770,8 @@ public class MessageRepository {
         notification.setFromUserName(senderName);
         notification.setFromUserAvatarUrl(senderAvatarUrl);
         notification.setType(Notification.NotificationType.MESSAGE);
-        notification.setTitle("New message from " + senderName);
+        // Title will be formatted in the UI layer using string resources
+        notification.setTitle(senderName);
         notification.setMessage(messageText);
         notification.setReferenceId(conversationId);
         

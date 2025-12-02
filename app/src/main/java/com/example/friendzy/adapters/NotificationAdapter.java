@@ -63,8 +63,25 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
         }
         
         public void bind(Notification notification) {
-            // Set title
-            tvTitle.setText(notification.getTitle() != null ? notification.getTitle() : "");
+            // Set title based on notification type
+            String title = "";
+            if (notification.getType() == Notification.NotificationType.MESSAGE) {
+                // Format: "New message from [Name]"
+                title = itemView.getContext().getString(
+                    R.string.notification_new_message, 
+                    notification.getFromUserName() != null ? notification.getFromUserName() : ""
+                );
+            } else if (notification.getType() == Notification.NotificationType.FOLLOW) {
+                // Format: "[Name] started following you"
+                title = itemView.getContext().getString(
+                    R.string.notification_started_following,
+                    notification.getFromUserName() != null ? notification.getFromUserName() : ""
+                );
+            } else {
+                // Fallback to notification title
+                title = notification.getTitle() != null ? notification.getTitle() : "";
+            }
+            tvTitle.setText(title);
             
             // Set message
             tvMessage.setText(notification.getMessage() != null ? notification.getMessage() : "");

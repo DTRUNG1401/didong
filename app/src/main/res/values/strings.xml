@@ -273,4 +273,12 @@
     <string name="notification_new_message">New message from %1$s</string>
     <string name="notification_new_image">📷 Photo</string>
     <string name="notification_new_video">🎥 Video</string>
+    
+    <!-- Notifications Tab -->
+    <string name="notifications_empty">No notifications yet</string>
+    <string name="notifications_failed_load">Failed to load notifications</string>
+    <string name="notification_new_follower">New Follower</string>
+    <string name="notification_started_following">%1$s started following you</string>
+    <string name="notification_liked_post">%1$s liked your post</string>
+    <string name="notification_commented_post">%1$s commented on your post</string>
 </resources>

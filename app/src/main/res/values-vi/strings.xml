@@ -275,4 +275,12 @@
     <string name="notification_new_message">Tin nhắn mới từ %1$s</string>
     <string name="notification_new_image">📷 Ảnh</string>
     <string name="notification_new_video">🎥 Video</string>
+    
+    <!-- Notifications Tab -->
+    <string name="notifications_empty">Chưa có thông báo</string>
+    <string name="notifications_failed_load">Không thể tải thông báo</string>
+    <string name="notification_new_follower">Người theo dõi mới</string>
+    <string name="notification_started_following">%1$s đã bắt đầu theo dõi bạn</string>
+    <string name="notification_liked_post">%1$s đã thích bài viết của bạn</string>
+    <string name="notification_commented_post">%1$s đã bình luận về bài viết của bạn</string>
 </resources>

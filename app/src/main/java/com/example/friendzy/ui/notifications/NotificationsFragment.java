@@ -87,6 +87,7 @@ public class NotificationsFragment extends Fragment implements NotificationAdapt
                     
                     if (notifications.isEmpty()) {
                         showEmptyState();
+                        tvEmptyMessage.setText(R.string.notifications_empty);
                     } else {
                         hideEmptyState();
                     }
@@ -97,7 +98,7 @@ public class NotificationsFragment extends Fragment implements NotificationAdapt
                     hideLoading();
                     Log.e(TAG, "Error loading notifications: " + error);
                     showEmptyState();
-                    tvEmptyMessage.setText("Failed to load notifications");
+                    tvEmptyMessage.setText(R.string.notifications_failed_load);
                 }
             }
         );
