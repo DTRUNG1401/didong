@@ -146,13 +146,13 @@ public class MainActivity extends AppCompatActivity {
     }
     
     private void setupSearchBar() {
-        // Search bar removed - replaced with Chat in bottom navigation
-        // if (searchContainer != null) {
-        //     searchContainer.setOnClickListener(v -> {
-        //         // Navigate to Search fragment
-        //         bottomNavigation.setSelectedItemId(R.id.nav_search);
-        //     });
-        // }
+        // Click search bar to open Search fragment
+        if (searchContainer != null) {
+            searchContainer.setOnClickListener(v -> {
+                // Load Search fragment
+                loadFragment(new SearchFragment());
+            });
+        }
         
         // Long press logo to open Sample Data Generator (for development)
         if (logoView != null) {

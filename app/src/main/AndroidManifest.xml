@@ -101,6 +101,10 @@
             android:exported="false"
             android:theme="@style/Theme.Friendzy"
             android:configChanges="orientation|screenSize" />
+        <activity
+            android:name=".ui.search.HashtagPostsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Friendzy" />
         
         <!-- FileProvider for sharing files -->
         <provider

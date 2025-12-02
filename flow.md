@@ -178,12 +178,22 @@
 
 ### Bước 5.1: Tìm Kiếm
 
-- [ ] Tạo màn hình Search
-- [ ] Tìm kiếm người dùng (username, name)
-- [ ] Tìm kiếm bài viết
-- [ ] Tìm kiếm hashtag
-- [ ] Search suggestions
-- [ ] Search history
+- [x] Tạo màn hình Search - SearchFragment với search bar và filter chips
+- [x] Tìm kiếm người dùng (username, name) - Tìm kiếm theo username và displayName với startAt/endAt query
+- [x] Tìm kiếm bài viết - Tìm kiếm trong caption của posts
+- [x] Tìm kiếm hashtag - Tìm kiếm hashtags và hiển thị số lượng posts
+- [x] Search suggestions - Hiển thị kết quả real-time khi gõ (500ms debounce)
+- [x] Search history - Lưu và hiển thị lịch sử tìm kiếm, có thể xóa từng item hoặc clear all
+
+**Chi tiết implementation:**
+- **SearchRepository**: Các methods search users, posts, hashtags với Firestore queries
+- **SearchResult Model**: Wrapper cho các loại kết quả (User, Post, Hashtag)
+- **SearchHistory Model**: Lưu query, type, và timestamp
+- **SearchResultAdapter**: Hiển thị kết quả với 3 loại ViewHolder (User, Post, Hashtag)
+- **SearchHistoryAdapter**: Hiển thị lịch sử với icon theo type
+- **Filter Chips**: All, Users, Posts, Hashtags để lọc kết quả
+- **Real-time Search**: Debounce 500ms để tránh query quá nhiều
+- **Navigation**: Click user → ProfileActivity, click post → PostDetailActivity, click hashtag → search posts với hashtag đó
 
 ### Bước 5.2: Explore/Trending
 
