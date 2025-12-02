@@ -56,7 +56,7 @@
             android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_more_vertical"
-            android:contentDescription="More options"
+            android:contentDescription="@string/more_options"
             app:tint="@color/text_primary"
             android:padding="12dp" />
 
@@ -247,7 +247,7 @@
             android:id="@+id/tvNoComments"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="No comments yet. Be the first to comment!"
+            android:text="@string/no_comments_yet_be_first"
             android:textSize="14sp"
             android:textColor="@color/text_secondary"
             android:gravity="center"
@@ -290,7 +290,7 @@
                 android:layout_height="32dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@android:drawable/ic_menu_close_clear_cancel"
-                android:contentDescription="Cancel reply"
+                android:contentDescription="@string/cancel_reply"
                 android:padding="4dp" />
 
         </LinearLayout>
@@ -309,7 +309,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:hint="Add a comment..."
+                android:hint="@string/add_comment"
                 android:textSize="14sp"
                 android:background="@drawable/bg_comment_input"
                 android:padding="12dp"
@@ -321,7 +321,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Post"
+                android:text="@string/post"
                 android:textSize="14sp"
                 android:enabled="false"
                 style="@style/Widget.Material3.Button.TextButton" />

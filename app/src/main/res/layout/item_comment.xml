@@ -19,7 +19,7 @@
         android:scaleType="centerCrop"
         android:src="@android:drawable/ic_menu_gallery"
         app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.App.CircularImageView"
-        android:contentDescription="User avatar"
+        android:contentDescription="@string/user_avatar"
         android:layout_marginEnd="12dp" />
 
     <!-- Comment Content -->
@@ -80,7 +80,7 @@
                 android:id="@+id/tvReply"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Reply"
+                android:text="@string/reply"
                 android:textSize="12sp"
                 android:textColor="@color/text_secondary"
                 android:clickable="true"
@@ -102,7 +102,7 @@
                 android:layout_height="20dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_heart_outline"
-                android:contentDescription="Like comment"
+                android:contentDescription="@string/like_comment"
                 app:tint="@color/text_secondary"
                 android:padding="2dp" />
 

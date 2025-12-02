@@ -22,7 +22,7 @@
             android:id="@+id/tvMessage"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Message text"
+            android:text="@string/message_text"
             android:textSize="15sp"
             android:textColor="@color/text_primary" />
 

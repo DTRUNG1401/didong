@@ -61,7 +61,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         // Get post ID from intent
         postId = getIntent().getStringExtra(EXTRA_POST_ID);
         if (postId == null || postId.isEmpty()) {
-            Toast.makeText(this, "Post not found", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.post_not_found, Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
@@ -143,13 +143,13 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                         currentPost = post;
                         displayPost(post);
                     } else {
-                        Toast.makeText(this, "Post not found", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, R.string.post_not_found, Toast.LENGTH_SHORT).show();
                         finish();
                     }
                 })
                 .addOnFailureListener(e -> {
                     Log.e(TAG, "Error loading post", e);
-                    Toast.makeText(this, "Failed to load post", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.failed_load_post, Toast.LENGTH_SHORT).show();
                     finish();
                 });
     }
@@ -264,13 +264,13 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         long days = hours / 24;
         
         if (seconds < 60) {
-            return "just now";
+            return getString(R.string.just_now);
         } else if (minutes < 60) {
-            return minutes + (minutes == 1 ? " minute ago" : " minutes ago");
+            return minutes + " " + (minutes == 1 ? getString(R.string.minute_ago) : getString(R.string.minutes_ago));
         } else if (hours < 24) {
-            return hours + (hours == 1 ? " hour ago" : " hours ago");
+            return hours + " " + (hours == 1 ? getString(R.string.hour_ago) : getString(R.string.hours_ago));
         } else {
-            return days + (days == 1 ? " day ago" : " days ago");
+            return days + " " + (days == 1 ? getString(R.string.day_ago) : getString(R.string.days_ago));
         }
     }
 
@@ -280,7 +280,8 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
             tvLikesCount.setVisibility(View.GONE);
         } else {
             tvLikesCount.setVisibility(View.VISIBLE);
-            tvLikesCount.setText(likes + (likes == 1 ? " like" : " likes"));
+            String likeText = likes + " " + (likes == 1 ? getString(R.string.like) : getString(R.string.likes));
+            tvLikesCount.setText(likeText);
         }
     }
 
@@ -333,7 +334,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                     currentPost.setLikeCount(Math.max(0, revertedCount));
                     updateLikeButton(btnLike, currentPost.isLiked());
                     updateLikesCountText(tvLikesCount, currentPost.getLikeCount());
-                    Toast.makeText(this, "Failed to update like", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.failed_update_like, Toast.LENGTH_SHORT).show();
                 });
     }
 
@@ -349,15 +350,15 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         (currentlySaved ? postRepository.unsavePost(currentPost.getPostId())
                         : postRepository.savePost(currentPost.getPostId()))
                 .addOnSuccessListener(aVoid -> {
-                    String message = currentlySaved ? "Post removed from saved" : "Post saved";
-                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+                    int messageId = currentlySaved ? R.string.post_removed_from_saved : R.string.post_saved;
+                    Toast.makeText(this, messageId, Toast.LENGTH_SHORT).show();
                 })
                 .addOnFailureListener(e -> {
                     Log.e(TAG, "Error saving/unsaving post", e);
                     // Revert
                     currentPost.setSaved(currentlySaved);
                     updateBookmarkButton(btnSave, currentPost.isSaved());
-                    Toast.makeText(this, "Failed to update saved state", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.failed_update_saved_state, Toast.LENGTH_SHORT).show();
                 });
     }
 
@@ -381,13 +382,13 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         }
 
         shareIntent.putExtra(Intent.EXTRA_TEXT, shareText.toString());
-        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Check out this post from " + currentPost.getUsername());
+        shareIntent.putExtra(Intent.EXTRA_SUBJECT, getString(R.string.check_out_post, currentPost.getUsername()));
 
         try {
-            startActivity(Intent.createChooser(shareIntent, "Share post"));
+            startActivity(Intent.createChooser(shareIntent, getString(R.string.share_post_title)));
         } catch (Exception e) {
             Log.e(TAG, "Error sharing post", e);
-            Toast.makeText(this, "Error sharing post", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.error_sharing_post, Toast.LENGTH_SHORT).show();
         }
 
         // Update share count async
@@ -445,7 +446,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                 .addOnFailureListener(e -> {
                     showLoading(false);
                     Log.e(TAG, "Error loading comments", e);
-                    Toast.makeText(this, "Failed to load comments: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(R.string.failed_load_comments, e.getMessage()), Toast.LENGTH_SHORT).show();
                     showEmptyState();
                 });
     }
@@ -470,13 +471,13 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                     // Reload comments
                     loadComments();
                     
-                    String message = parentCommentId != null ? "Reply posted" : "Comment posted";
-                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+                    int messageId = parentCommentId != null ? R.string.reply_posted : R.string.comment_posted;
+                    Toast.makeText(this, messageId, Toast.LENGTH_SHORT).show();
                 })
                 .addOnFailureListener(e -> {
                     btnSendComment.setEnabled(true);
                     Log.e(TAG, "Error adding comment", e);
-                    Toast.makeText(this, "Failed to post comment", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.failed_post_comment, Toast.LENGTH_SHORT).show();
                 });
     }
     
@@ -519,7 +520,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                     if (commentAdapter != null) {
                         commentAdapter.notifyDataSetChanged();
                     }
-                    Toast.makeText(this, "Failed to update like", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.failed_update_like, Toast.LENGTH_SHORT).show();
                 });
     }
     
@@ -532,8 +533,8 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         replyingToComment = comment;
         replyIndicator.setVisibility(View.VISIBLE);
         
-        String replyText = "Replying to @" + (comment.getUsername() != null ? comment.getUsername() : "user");
-        tvReplyingTo.setText(replyText);
+        String username = comment.getUsername() != null ? comment.getUsername() : "user";
+        tvReplyingTo.setText(getString(R.string.replying_to, username));
         
         // Focus on input
         etComment.requestFocus();
@@ -542,13 +543,13 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
     @Override
     public void onUserClick(String userId) {
         // TODO: Navigate to user profile
-        Toast.makeText(this, "Navigate to profile: " + userId, Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.navigate_to_profile, userId), Toast.LENGTH_SHORT).show();
     }
     
     @Override
     public void onLoadReplies(Comment comment, CommentAdapter.ReplyLoadCallback callback) {
         if (comment.getCommentId() == null) {
-            callback.onError("Comment ID not found");
+            callback.onError(getString(R.string.comment_id_not_found));
             return;
         }
         
@@ -561,7 +562,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                 .addOnFailureListener(e -> {
                     Log.e(TAG, "Error loading replies", e);
                     if (callback != null) {
-                        callback.onError("Failed to load replies");
+                        callback.onError(getString(R.string.failed_load_replies_detail));
                     }
                 });
     }
@@ -576,11 +577,11 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         
         if (isOwnPost) {
             // Show Edit and Delete options for own posts
-            popupMenu.getMenu().add(0, 1, 0, "Edit");
-            popupMenu.getMenu().add(0, 2, 1, "Delete");
+            popupMenu.getMenu().add(0, 1, 0, getString(R.string.edit));
+            popupMenu.getMenu().add(0, 2, 1, getString(R.string.delete));
         } else {
             // Show Report option for other users' posts
-            popupMenu.getMenu().add(0, 3, 0, "Report");
+            popupMenu.getMenu().add(0, 3, 0, getString(R.string.report));
         }
         
         popupMenu.setOnMenuItemClickListener(item -> {
@@ -595,7 +596,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                 return true;
             } else if (itemId == 3) {
                 // Report
-                Toast.makeText(this, "Report functionality coming soon", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.report_coming_soon, Toast.LENGTH_SHORT).show();
                 return true;
             }
             return false;
@@ -623,12 +624,12 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
     
     private void showDeleteConfirmation(Post post) {
         new android.app.AlertDialog.Builder(this)
-                .setTitle("Delete Post")
-                .setMessage("Are you sure you want to delete this post? This action cannot be undone.")
-                .setPositiveButton("Delete", (dialog, which) -> {
+                .setTitle(R.string.delete_post_title)
+                .setMessage(R.string.delete_post_message)
+                .setPositiveButton(R.string.delete, (dialog, which) -> {
                     deletePost(post);
                 })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.cancel, null)
                 .show();
     }
     
@@ -637,17 +638,17 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
     private void deletePost(Post post) {
         if (post.getPostId() == null || post.getUserId() == null) return;
         
-        Toast.makeText(this, "Deleting post...", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, R.string.deleting_post, Toast.LENGTH_SHORT).show();
         
         postRepository.deletePost(post.getPostId(), post.getUserId())
                 .addOnSuccessListener(aVoid -> {
-                    Toast.makeText(this, "Post deleted successfully", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.post_deleted_successfully, Toast.LENGTH_SHORT).show();
                     // Close activity after successful deletion
                     finish();
                 })
                 .addOnFailureListener(e -> {
                     Log.e(TAG, "Error deleting post", e);
-                    Toast.makeText(this, "Failed to delete post: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(R.string.failed_delete_post, e.getMessage()), Toast.LENGTH_SHORT).show();
                 });
     }
     

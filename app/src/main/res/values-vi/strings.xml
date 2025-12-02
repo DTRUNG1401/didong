@@ -92,6 +92,25 @@
     <string name="day_ago">ngày trước</string>
     <string name="just_now">Vừa xong</string>
     
+    <!-- Comment Item -->
+    <string name="reply">Trả lời</string>
+    <string name="view_replies">Xem %d câu trả lời</string>
+    <string name="view_one_reply">Xem 1 câu trả lời</string>
+    <string name="hide_replies">Ẩn câu trả lời</string>
+    <string name="loading_replies">Đang tải câu trả lời...</string>
+    <string name="no_replies">Không có câu trả lời</string>
+    <string name="failed_load_replies">Không thể tải câu trả lời</string>
+    <string name="reply_to">%1$s trả lời %2$s</string>
+    <string name="unknown_user">Không rõ</string>
+    <string name="like_comment">Thích bình luận</string>
+    <string name="user_avatar">Ảnh đại diện người dùng</string>
+    <string name="now">bây giờ</string>
+    
+    <!-- Message Item -->
+    <string name="message_text">Nội dung tin nhắn</string>
+    <string name="media_message">Tin nhắn phương tiện</string>
+    <string name="play_video">Phát video</string>
+    
     <!-- Create Post Screen -->
     <string name="add_photo_or_video">Thêm ảnh hoặc video</string>
     <string name="tap_to_select_media">Nhấn để chọn từ thư viện hoặc camera</string>
@@ -206,5 +225,47 @@
     <string name="error_email_already_registered">Email này đã được đăng ký. Vui lòng đăng nhập thay vì đăng ký.</string>
     <string name="error_weak_password">Mật khẩu quá yếu. Vui lòng sử dụng mật khẩu mạnh hơn.</string>
     <string name="error_invalid_credentials">Email hoặc mật khẩu không đúng. Vui lòng thử lại.</string>
-</resources>
 
+
+    <!-- Post Detail -->
+    <string name="post_not_found">Không tìm thấy bài viết</string>
+    <string name="failed_load_post">Không thể tải bài viết</string>
+    <string name="failed_update_like">Không thể cập nhật lượt thích</string>
+    <string name="post_removed_from_saved">Đã xóa bài viết khỏi danh sách đã lưu</string>
+    <string name="post_saved">Đã lưu bài viết</string>
+    <string name="failed_update_saved_state">Không thể cập nhật trạng thái lưu</string>
+    <string name="share_post_title">Chia sẻ bài viết</string>
+    <string name="check_out_post">Xem bài viết này từ %1$s</string>
+    <string name="error_sharing_post">Lỗi khi chia sẻ bài viết</string>
+    <string name="failed_load_comments">Không thể tải bình luận: %1$s</string>
+    <string name="reply_posted">Đã đăng câu trả lời</string>
+    <string name="comment_posted">Đã đăng bình luận</string>
+    <string name="failed_post_comment">Không thể đăng bình luận</string>
+    <string name="replying_to">Đang trả lời @%1$s</string>
+    <string name="navigate_to_profile">Chuyển đến hồ sơ: %1$s</string>
+    <string name="comment_id_not_found">Không tìm thấy ID bình luận</string>
+    <string name="failed_load_replies_detail">Không thể tải câu trả lời</string>
+    <string name="edit">Chỉnh sửa</string>
+    <string name="delete">Xóa</string>
+    <string name="report">Báo cáo</string>
+    <string name="report_coming_soon">Tính năng báo cáo sắp ra mắt</string>
+    <string name="delete_post_title">Xóa bài viết</string>
+    <string name="delete_post_message">Bạn có chắc chắn muốn xóa bài viết này? Hành động này không thể hoàn tác.</string>
+    <string name="deleting_post">Đang xóa bài viết...</string>
+    <string name="post_deleted_successfully">Đã xóa bài viết thành công</string>
+    <string name="failed_delete_post">Không thể xóa bài viết: %1$s</string>
+    <string name="no_comments">Chưa có bình luận</string>
+    <string name="comments_header">Bình luận</string>
+    <string name="no_comments_yet_be_first">Chưa có bình luận. Hãy là người đầu tiên bình luận!</string>
+    <string name="add_comment">Thêm bình luận...</string>
+    <string name="post">Đăng</string>
+    <string name="type_message">Nhập tin nhắn...</string>
+    <string name="chat_title">Tin nhắn</string>
+    <string name="no_messages_yet">Chưa có tin nhắn\nHãy chào hỏi!</string>
+    <string name="user_is_typing">Đang nhập...</string>
+    <string name="uploading_media">Đang tải lên...</string>
+    <string name="attach_media">Đính kèm phương tiện</string>
+    <string name="send_message">Gửi tin nhắn</string>
+    <string name="cancel_reply">Hủy trả lời</string>
+    <string name="more_options">Tùy chọn khác</string>
+</resources>

@@ -53,7 +53,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Comments"
+                android:text="@string/comments_header"
                 android:textSize="16sp"
                 android:textStyle="bold"
                 android:textColor="@color/text_primary"
@@ -74,7 +74,7 @@
                 android:id="@+id/tvDetailNoComments"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="No comments yet. Be the first to comment!"
+                android:text="@string/no_comments_yet_be_first"
                 android:textSize="14sp"
                 android:textColor="@color/text_secondary"
                 android:gravity="center"

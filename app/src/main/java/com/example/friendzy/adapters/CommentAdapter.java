@@ -129,11 +129,13 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             // Username - for nested replies, show "username trả lời parent_username"
             if (isReplyAdapter && comment.getParentUsername() != null && !comment.getParentUsername().isEmpty()) {
                 // Format: "username trả lời parent_username"
-                String usernameText = comment.getUsername() + " trả lời " + comment.getParentUsername();
+                String usernameText = context.getString(R.string.reply_to, 
+                    comment.getUsername(), comment.getParentUsername());
                 tvUsername.setText(usernameText);
             } else {
                 // Normal comment - just show username
-                tvUsername.setText(comment.getUsername() != null ? comment.getUsername() : "Unknown");
+                tvUsername.setText(comment.getUsername() != null ? comment.getUsername() : 
+                    context.getString(R.string.unknown_user));
             }
             
             // Comment text - always show the actual comment content
@@ -221,8 +223,8 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             if (!isReplyAdapter && comment.getReplyCount() > 0) {
                 tvViewReplies.setVisibility(View.VISIBLE);
                 String repliesText = comment.getReplyCount() == 1 
-                    ? "View 1 reply" 
-                    : "View " + comment.getReplyCount() + " replies";
+                    ? context.getString(R.string.view_one_reply)
+                    : context.getString(R.string.view_replies, comment.getReplyCount());
                 tvViewReplies.setText(repliesText);
                 
                 tvViewReplies.setOnClickListener(v -> {
@@ -247,7 +249,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             }
             
             // Show loading state
-            tvViewReplies.setText("Loading replies...");
+            tvViewReplies.setText(context.getString(R.string.loading_replies));
             
             // Load replies through listener
             listener.onLoadReplies(comment, new ReplyLoadCallback() {
@@ -256,15 +258,15 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
                     if (replies != null && !replies.isEmpty()) {
                         repliesAdapter.updateComments(replies);
                         rvReplies.setVisibility(View.VISIBLE);
-                        tvViewReplies.setText("Hide replies");
+                        tvViewReplies.setText(context.getString(R.string.hide_replies));
                     } else {
-                        tvViewReplies.setText("No replies");
+                        tvViewReplies.setText(context.getString(R.string.no_replies));
                     }
                 }
                 
                 @Override
                 public void onError(String error) {
-                    tvViewReplies.setText("Failed to load replies");
+                    tvViewReplies.setText(context.getString(R.string.failed_load_replies));
                 }
             });
         }
@@ -273,7 +275,11 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             // Like count text
             if (comment.getLikeCount() > 0) {
                 tvLikeCount.setVisibility(View.VISIBLE);
-                tvLikeCount.setText(comment.getLikeCount() + (comment.getLikeCount() == 1 ? " like" : " likes"));
+                String likeText = comment.getLikeCount() + " " + 
+                    (comment.getLikeCount() == 1 ? 
+                        context.getString(R.string.like) : 
+                        context.getString(R.string.likes));
+                tvLikeCount.setText(likeText);
             } else {
                 tvLikeCount.setVisibility(View.GONE);
             }
@@ -298,7 +304,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             long diff = now - time;
             
             if (diff < DateUtils.MINUTE_IN_MILLIS) {
-                return "now";
+                return context.getString(R.string.now);
             } else if (diff < DateUtils.HOUR_IN_MILLIS) {
                 long minutes = diff / DateUtils.MINUTE_IN_MILLIS;
                 return minutes + "m";
