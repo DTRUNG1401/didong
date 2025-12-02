@@ -896,6 +896,54 @@ public class PostRepository {
     }
     
     /**
+     * Upload video thumbnail lên Firebase Storage
+     * @param postId ID của post
+     * @param thumbnailUri URI của thumbnail (JPEG)
+     * @param progressListener Listener để theo dõi tiến trình upload (tuỳ chọn)
+     * @return Task trả về download URL của thumbnail
+     */
+    public Task<String> uploadPostVideoThumbnail(String postId, Uri thumbnailUri,
+                                                 OnProgressListener<UploadTask.TaskSnapshot> progressListener) {
+        String userId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (userId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        StorageReference thumbRef = storage.getReference()
+                .child("posts")
+                .child(postId)
+                .child("videos")
+                .child("thumbnail.jpg");
+        
+        com.google.firebase.storage.StorageMetadata metadata =
+                new com.google.firebase.storage.StorageMetadata.Builder()
+                        .setContentType("image/jpeg")
+                        .setCustomMetadata("postId", postId)
+                        .setCustomMetadata("userId", userId)
+                        .build();
+        
+        UploadTask uploadTask = thumbRef.putFile(thumbnailUri, metadata);
+        
+        if (progressListener != null) {
+            uploadTask.addOnProgressListener(progressListener);
+        }
+        
+        return uploadTask.continueWithTask(task -> {
+            if (!task.isSuccessful()) {
+                Log.e(TAG, "Error uploading video thumbnail", task.getException());
+                throw task.getException();
+            }
+            return thumbRef.getDownloadUrl();
+        }).continueWith(task -> {
+            if (!task.isSuccessful()) {
+                Log.e(TAG, "Error getting thumbnail download URL", task.getException());
+                throw task.getException();
+            }
+            return task.getResult().toString();
+        });
+    }
+    
+    /**
      * Lấy danh sách bài viết đã lưu của user
      */
     public Task<List<Post>> getSavedPosts(String userId) {

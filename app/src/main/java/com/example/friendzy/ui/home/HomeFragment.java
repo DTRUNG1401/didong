@@ -19,11 +19,18 @@ import com.example.friendzy.R;
 import com.example.friendzy.adapters.PostAdapter;
 import com.example.friendzy.models.Post;
 import com.example.friendzy.repositories.PostRepository;
+import com.example.friendzy.utils.VideoPlayerManager;
 import com.example.friendzy.ui.profile.ProfileActivity;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+
+import android.net.Uri;
+
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.MediaSource;
 
 public class HomeFragment extends Fragment implements PostAdapter.OnPostInteractionListener {
     private static final String TAG = "HomeFragment";
@@ -617,11 +624,7 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
     private void handleVideoPlayback(LinearLayoutManager layoutManager, int firstVisible, int visibleCount) {
         if (postAdapter == null || rvPosts == null) return;
         
-        // Find the most visible video post
-        PostAdapter.PostViewHolder mostVisibleVideoHolder = null;
-        float maxVisibility = 0;
-        
-        // Check all visible items
+        // Auto-play/pause các video trong vùng nhìn thấy
         for (int i = 0; i < visibleCount; i++) {
             int position = firstVisible + i;
             if (position >= 0 && position < posts.size()) {
@@ -632,52 +635,65 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
                         RecyclerView.ViewHolder holder = rvPosts.getChildViewHolder(view);
                         if (holder instanceof PostAdapter.PostViewHolder) {
                             PostAdapter.PostViewHolder videoHolder = (PostAdapter.PostViewHolder) holder;
-                            
-                            // Check visibility percentage
-                            android.graphics.Rect rect = new android.graphics.Rect();
-                            android.widget.VideoView videoView = view.findViewById(R.id.videoView);
-                            if (videoView != null && videoView.getVisibility() == View.VISIBLE) {
-                                if (videoView.getGlobalVisibleRect(rect)) {
-                                    int visibleHeight = rect.bottom - rect.top;
-                                    int totalHeight = videoView.getHeight();
-                                    if (totalHeight > 0) {
-                                        float visibility = (float) visibleHeight / totalHeight;
-                                        if (visibility > maxVisibility) {
-                                            maxVisibility = visibility;
-                                            mostVisibleVideoHolder = videoHolder;
-                                        }
-                                    }
-                                }
-                            }
+                            // ViewHolder sẽ tự kiểm tra độ hiển thị và play/pause phù hợp
+                            videoHolder.checkAndPlayVideo();
                         }
                     }
                 }
             }
         }
         
-        // Pause all videos first, then play the most visible one
-        for (int i = 0; i < visibleCount; i++) {
-            int position = firstVisible + i;
-            if (position >= 0 && position < posts.size()) {
-                Post post = posts.get(position);
-                if (post.hasVideo()) {
-                    View view = layoutManager.findViewByPosition(position);
-                    if (view != null) {
-                        RecyclerView.ViewHolder holder = rvPosts.getChildViewHolder(view);
-                        if (holder instanceof PostAdapter.PostViewHolder) {
-                            PostAdapter.PostViewHolder videoHolder = (PostAdapter.PostViewHolder) holder;
-                            if (videoHolder != mostVisibleVideoHolder) {
-                                videoHolder.pauseVideo();
-                            }
-                        }
-                    }
+        // Prefetch video cho các bài sắp xuất hiện (ví dụ 1 bài phía dưới vùng nhìn thấy)
+        int startPrefetch = firstVisible + visibleCount;
+        if (startPrefetch < 0 || startPrefetch >= posts.size()) return;
+
+        // Prefetch tối đa 2 bài có video phía dưới
+        int endPrefetch = Math.min(posts.size(), startPrefetch + 2);
+        for (int pos = startPrefetch; pos < endPrefetch; pos++) {
+            Post post = posts.get(pos);
+            if (post != null && post.hasVideo() && post.getVideoUrl() != null && !post.getVideoUrl().isEmpty()) {
+                try {
+                    Uri uri = Uri.parse(post.getVideoUrl());
+                    prefetchVideo(rvPosts.getContext(), uri);
+                } catch (Exception e) {
+                    Log.e(TAG, "Error prefetching video for post at position " + pos, e);
                 }
+                // Prefetch 1 video là đủ, tránh tải quá nhiều
+                break;
             }
         }
-        
-        // Play the most visible video if visibility is > 50%
-        if (mostVisibleVideoHolder != null && maxVisibility > 0.5f) {
-            mostVisibleVideoHolder.checkAndPlayVideo();
+    }
+
+    /**
+     * Prefetch video bằng cách tạo ExoPlayer tạm thời, prepare với cache rồi release khi sẵn sàng.
+     */
+    private void prefetchVideo(android.content.Context context, Uri uri) {
+        try {
+            ExoPlayer prefetchPlayer = VideoPlayerManager.createPlayer(context.getApplicationContext());
+            MediaSource mediaSource = VideoPlayerManager.buildMediaSource(context.getApplicationContext(), uri);
+            prefetchPlayer.setMediaSource(mediaSource);
+            prefetchPlayer.setPlayWhenReady(false);
+            prefetchPlayer.addListener(new Player.Listener() {
+                @Override
+                public void onPlaybackStateChanged(int playbackState) {
+                    if (playbackState == Player.STATE_READY
+                            || playbackState == Player.STATE_ENDED) {
+                        try {
+                            prefetchPlayer.release();
+                        } catch (Exception ignored) {}
+                    }
+                }
+
+                @Override
+                public void onPlayerError(@NonNull androidx.media3.common.PlaybackException error) {
+                    try {
+                        prefetchPlayer.release();
+                    } catch (Exception ignored) {}
+                }
+            });
+            prefetchPlayer.prepare();
+        } catch (Exception e) {
+            Log.e(TAG, "Error starting video prefetch", e);
         }
     }
     

@@ -18,6 +18,7 @@ public class Post {
     private String caption;
     private List<String> imageUrls;
     private String videoUrl;
+    private String videoThumbnailUrl;
     private List<String> hashtags;
     private List<String> mentions; // userIds
     private long likeCount;
@@ -84,6 +85,7 @@ public class Post {
         }
         
         post.setVideoUrl(document.getString("videoUrl"));
+        post.setVideoThumbnailUrl(document.getString("videoThumbnailUrl"));
         
         // Handle hashtags array
         Object hashtagsObj = document.get("hashtags");
@@ -129,6 +131,7 @@ public class Post {
         map.put("caption", caption != null ? caption : "");
         map.put("imageUrls", imageUrls != null ? imageUrls : new ArrayList<>());
         map.put("videoUrl", videoUrl != null ? videoUrl : "");
+        map.put("videoThumbnailUrl", videoThumbnailUrl != null ? videoThumbnailUrl : "");
         map.put("hashtags", hashtags != null ? hashtags : new ArrayList<>());
         map.put("mentions", mentions != null ? mentions : new ArrayList<>());
         map.put("likeCount", likeCount);
@@ -195,6 +198,14 @@ public class Post {
     
     public void setVideoUrl(String videoUrl) {
         this.videoUrl = videoUrl;
+    }
+    
+    public String getVideoThumbnailUrl() {
+        return videoThumbnailUrl;
+    }
+    
+    public void setVideoThumbnailUrl(String videoThumbnailUrl) {
+        this.videoThumbnailUrl = videoThumbnailUrl;
     }
     
     public List<String> getHashtags() {

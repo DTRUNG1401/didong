@@ -101,13 +101,15 @@
             android:maxHeight="1000dp"
             android:minHeight="300dp" />
         
-        <!-- VideoView for video playback -->
-        <VideoView
-            android:id="@+id/videoView"
+        <!-- PlayerView (ExoPlayer) for video playback -->
+        <androidx.media3.ui.PlayerView
+            android:id="@+id/playerView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:visibility="gone" />
+            android:visibility="gone"
+            app:use_controller="false"
+            app:resize_mode="fit" />
         
         <!-- Play button overlay for videos (shown when paused) -->
         <ImageView

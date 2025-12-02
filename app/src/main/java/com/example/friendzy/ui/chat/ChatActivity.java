@@ -20,6 +20,7 @@ import com.example.friendzy.adapters.MessageAdapter;
 import com.example.friendzy.models.Conversation;
 import com.example.friendzy.models.Message;
 import com.example.friendzy.repositories.MessageRepository;
+import com.example.friendzy.utils.VideoUtils;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.firebase.firestore.ListenerRegistration;
 import java.util.ArrayList;
@@ -273,25 +274,125 @@ public class ChatActivity extends AppCompatActivity {
     }
     
     private void sendVideoMessage(android.net.Uri videoUri) {
-        showUploadProgress("Uploading video...");
+        if (videoUri == null) {
+            return;
+        }
         
-        messageRepository.uploadVideo(videoUri, conversationId)
-                .addOnSuccessListener(videoUrl -> {
-                    messageRepository.sendVideoMessage(conversationId, otherUserId, videoUrl)
-                            .addOnSuccessListener(messageId -> {
-                                hideUploadProgress();
-                                Log.d(TAG, "Video message sent: " + messageId);
-                            })
-                            .addOnFailureListener(e -> {
-                                hideUploadProgress();
-                                Log.e(TAG, "Error sending video message", e);
-                                Toast.makeText(this, "Failed to send video", Toast.LENGTH_SHORT).show();
-                            });
+        showUploadProgress("Compressing video...");
+        
+        // Chuẩn bị file output cho video đã nén
+        java.io.File outputDir = getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES);
+        if (outputDir == null) {
+            outputDir = getFilesDir();
+        }
+        java.io.File compressedDir = new java.io.File(outputDir, "chat_compressed_videos");
+        if (!compressedDir.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            compressedDir.mkdirs();
+        }
+        String outputFileName = "chat_compressed_" + System.currentTimeMillis() + ".mp4";
+        java.io.File compressedFile = new java.io.File(compressedDir, outputFileName);
+        
+        VideoUtils.VideoInfo videoInfo = VideoUtils.getVideoInfo(this, videoUri);
+        
+        VideoUtils.compressVideo(
+                this,
+                videoUri,
+                compressedFile,
+                new VideoUtils.CompressionListener() {
+                    @Override
+                    public void onCompressionStarted() {
+                        Log.d(TAG, "Chat video compression started");
+                    }
+                    
+                    @Override
+                    public void onCompressionProgress(float progress) {
+                        runOnUiThread(() -> tvUploadProgress.setText(
+                                String.format("Compressing video... %.0f%%", progress * 100)));
+                    }
+                    
+                    @Override
+                    public void onCompressionCompleted(java.io.File outputFile) {
+                        runOnUiThread(() -> {
+                            Log.d(TAG, "Chat video compression completed, uploading...");
+                            tvUploadProgress.setText("Uploading video...");
+                            
+                            android.net.Uri uploadUri = android.net.Uri.fromFile(outputFile);
+                            
+                            // Generate thumbnail file from compressed video
+                            java.io.File thumbnailFile = VideoUtils.generateVideoThumbnailFile(ChatActivity.this, uploadUri);
+                            
+                            messageRepository.uploadVideo(uploadUri, conversationId)
+                                    .addOnSuccessListener(videoUrl -> {
+                                        if (thumbnailFile != null && thumbnailFile.exists()) {
+                                            android.net.Uri thumbUri = android.net.Uri.fromFile(thumbnailFile);
+                                            messageRepository.uploadVideoThumbnail(thumbUri, conversationId)
+                                                    .addOnSuccessListener(thumbnailUrl -> {
+                                                        sendVideoMessageWithUrls(videoUrl, thumbnailUrl);
+                                                    })
+                                                    .addOnFailureListener(e -> {
+                                                        Log.e(TAG, "Error uploading video thumbnail", e);
+                                                        // Fallback: send without thumbnail
+                                                        sendVideoMessageWithUrls(videoUrl, null);
+                                                    });
+                                        } else {
+                                            // No thumbnail, send message with only videoUrl
+                                            sendVideoMessageWithUrls(videoUrl, null);
+                                        }
+                                    })
+                                    .addOnFailureListener(e -> {
+                                        hideUploadProgress();
+                                        Log.e(TAG, "Error uploading compressed video", e);
+                                        Toast.makeText(ChatActivity.this, "Failed to upload video", Toast.LENGTH_SHORT).show();
+                                    });
+                        });
+                    }
+                    
+                    @Override
+                    public void onCompressionFailed(Throwable exception) {
+                        runOnUiThread(() -> {
+                            Log.e(TAG, "Chat video compression failed, uploading original", exception);
+                            tvUploadProgress.setText("Uploading original video...");
+                            
+                            // Generate thumbnail from original video (best-effort)
+                            java.io.File thumbnailFile = VideoUtils.generateVideoThumbnailFile(ChatActivity.this, videoUri);
+                            
+                            messageRepository.uploadVideo(videoUri, conversationId)
+                                    .addOnSuccessListener(videoUrl -> {
+                                        if (thumbnailFile != null && thumbnailFile.exists()) {
+                                            android.net.Uri thumbUri = android.net.Uri.fromFile(thumbnailFile);
+                                            messageRepository.uploadVideoThumbnail(thumbUri, conversationId)
+                                                    .addOnSuccessListener(thumbnailUrl -> {
+                                                        sendVideoMessageWithUrls(videoUrl, thumbnailUrl);
+                                                    })
+                                                    .addOnFailureListener(e -> {
+                                                        Log.e(TAG, "Error uploading thumbnail (no compression path)", e);
+                                                        sendVideoMessageWithUrls(videoUrl, null);
+                                                    });
+                                        } else {
+                                            sendVideoMessageWithUrls(videoUrl, null);
+                                        }
+                                    })
+                                    .addOnFailureListener(e -> {
+                                        hideUploadProgress();
+                                        Log.e(TAG, "Error uploading original video", e);
+                                        Toast.makeText(ChatActivity.this, "Failed to upload video", Toast.LENGTH_SHORT).show();
+                                    });
+                        });
+                    }
+                });
+    }
+    
+    private void sendVideoMessageWithUrls(String videoUrl, @androidx.annotation.Nullable String thumbnailUrl) {
+        messageRepository.sendVideoMessage(conversationId, otherUserId, videoUrl, thumbnailUrl)
+                .addOnSuccessListener(messageId -> {
+                    hideUploadProgress();
+                    Log.d(TAG, "Video message sent: " + messageId);
                 })
                 .addOnFailureListener(e -> {
                     hideUploadProgress();
-                    Log.e(TAG, "Error uploading video", e);
-                    Toast.makeText(this, "Failed to upload video", Toast.LENGTH_SHORT).show();
+                    Log.e(TAG, "Error sending video message", e);
+                    Toast.makeText(this, "Failed to send video", Toast.LENGTH_SHORT).show();
                 });
     }
     

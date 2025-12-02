@@ -164,7 +164,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         // Find views
         ImageView ivAvatar = postContent.findViewById(R.id.ivAvatar);
         ImageView ivPostImage = postContent.findViewById(R.id.ivPostImage);
-        detailVideoView = postContent.findViewById(R.id.videoView);
+        detailVideoView = postContent.findViewById(R.id.playerView);
         ImageView ivPlayButton = postContent.findViewById(R.id.ivPlayButton);
         TextView tvUsername = postContent.findViewById(R.id.tvUsername);
         TextView tvLikesCount = postContent.findViewById(R.id.tvLikesCount);

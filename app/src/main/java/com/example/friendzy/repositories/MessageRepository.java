@@ -219,6 +219,37 @@ public class MessageRepository {
     }
     
     /**
+     * Upload video thumbnail to Firebase Storage
+     */
+    public Task<String> uploadVideoThumbnail(Uri thumbnailUri, String conversationId) {
+        String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
+        if (currentUserId == null) {
+            return Tasks.forException(new Exception("User not logged in"));
+        }
+        
+        String fileName = "chat_video_thumb_" + System.currentTimeMillis() + ".jpg";
+        StorageReference thumbRef = storage.getReference()
+                .child("messages")
+                .child(conversationId)
+                .child("thumbnails")
+                .child(fileName);
+        
+        return thumbRef.putFile(thumbnailUri)
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        throw task.getException();
+                    }
+                    return thumbRef.getDownloadUrl();
+                })
+                .continueWith(task -> {
+                    if (task.isSuccessful()) {
+                        return task.getResult().toString();
+                    }
+                    throw task.getException();
+                });
+    }
+    
+    /**
      * Send image message
      */
     public Task<String> sendImageMessage(String conversationId, String receiverId, String imageUrl) {
@@ -276,7 +307,7 @@ public class MessageRepository {
     /**
      * Send video message
      */
-    public Task<String> sendVideoMessage(String conversationId, String receiverId, String videoUrl) {
+    public Task<String> sendVideoMessage(String conversationId, String receiverId, String videoUrl, String videoThumbnailUrl) {
         String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
         if (currentUserId == null) {
             return Tasks.forException(new Exception("User not logged in"));
@@ -302,6 +333,7 @@ public class MessageRepository {
                     message.setSenderAvatarUrl(senderAvatarUrl);
                     message.setReceiverId(receiverId);
                     message.setVideoUrl(videoUrl);
+                    message.setVideoThumbnailUrl(videoThumbnailUrl != null ? videoThumbnailUrl : "");
                     message.setType(Message.MessageType.VIDEO);
                     message.setCreatedAt(Timestamp.now());
                     

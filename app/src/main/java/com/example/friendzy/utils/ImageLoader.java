@@ -67,9 +67,18 @@ public class ImageLoader {
      * Load thumbnail for video
      */
     public static void loadVideoThumbnail(String url, ImageView imageView) {
-        // For now, just show placeholder
-        // In future, can extract thumbnail from video URL
-        imageView.setImageResource(R.drawable.placeholder_video);
+        if (url == null || url.isEmpty()) {
+            imageView.setImageResource(R.drawable.placeholder_video);
+            return;
+        }
+        
+        Picasso.get()
+                .load(url)
+                .resize(800, 800) // Reasonable size for thumbnails
+                .centerCrop()
+                .placeholder(R.drawable.placeholder_video)
+                .error(R.drawable.placeholder_video)
+                .into(imageView);
     }
     
     /**

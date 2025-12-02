@@ -90,7 +90,6 @@ public class CreatePostFragment extends Fragment {
     private boolean isVideo = false;
     private File compressedImageFile;
     private File compressedVideoFile;
-    private java.util.concurrent.Future<Void> compressionFuture; // To cancel compression if needed
     private String currentMediaPath;
     
     // Repositories
@@ -423,10 +422,8 @@ public class CreatePostFragment extends Fragment {
         }
         
         if (isVideo) {
-            // For video - temporarily skip compression (compression disabled due to dependency issue)
-            // TODO: Re-enable video compression when dependency is fixed
-            showVideoPreview();
-            // compressAndShowVideo(); // Temporarily disabled
+            // For video, nén trước khi preview để giảm dung lượng upload
+            compressAndShowVideo();
         } else {
             // For image, compress first
             compressAndShowImage();
@@ -508,7 +505,7 @@ public class CreatePostFragment extends Fragment {
         compressedVideoFile = new File(compressedVideoDir, outputFileName);
         
         // Start compression
-        compressionFuture = VideoUtils.compressVideo(
+        VideoUtils.compressVideo(
                 requireContext(),
                 selectedMediaUri,
                 compressedVideoFile,
@@ -599,16 +596,10 @@ public class CreatePostFragment extends Fragment {
     }
     
     private void removeMedia() {
-        // Cancel compression if in progress
-        if (compressionFuture != null && !compressionFuture.isDone()) {
-            compressionFuture.cancel(true);
-        }
-        
         selectedMediaUri = null;
         isVideo = false;
         compressedImageFile = null;
         compressedVideoFile = null;
-        compressionFuture = null;
         currentMediaPath = null;
         
         mediaCardView.setVisibility(View.GONE);
@@ -758,6 +749,9 @@ public class CreatePostFragment extends Fragment {
             return;
         }
         
+        // Generate local thumbnail file from video
+        File thumbnailFile = com.example.friendzy.utils.VideoUtils.generateVideoThumbnailFile(requireContext(), videoUri);
+        
         OnProgressListener<UploadTask.TaskSnapshot> progressListener = snapshot -> {
             double progress = (100.0 * snapshot.getBytesTransferred()) / snapshot.getTotalByteCount();
             progressPercent.setText(String.format("%.0f%%", progress));
@@ -765,30 +759,54 @@ public class CreatePostFragment extends Fragment {
         
         postRepository.uploadPostVideo(postId, videoUri, progressListener)
                 .addOnSuccessListener(videoUrl -> {
-                    // Update post with video URL
-                    postRepository.getFirestore().collection("posts").document(postId)
-                            .update("videoUrl", videoUrl)
-                            .addOnSuccessListener(aVoid -> {
-                                clearDraft();
-                                showProgress(false);
-                                Toast.makeText(requireContext(), getString(R.string.post_uploaded), Toast.LENGTH_SHORT).show();
-                                
-                                // Reset form
-                                resetForm();
-                                
-                                // Navigate to home
-                                if (getActivity() != null && getActivity() instanceof com.example.friendzy.MainActivity) {
-                                    ((com.example.friendzy.MainActivity) getActivity()).navigateToHome();
-                                }
-                            })
-                            .addOnFailureListener(e -> {
-                                Log.e(TAG, "Error updating post with video URL", e);
-                                showProgress(false);
-                                Toast.makeText(requireContext(), getString(R.string.error_upload_failed), Toast.LENGTH_LONG).show();
-                            });
+                    // After video uploaded, upload thumbnail if available
+                    if (thumbnailFile != null && thumbnailFile.exists()) {
+                        Uri thumbUri = Uri.fromFile(thumbnailFile);
+                        postRepository.uploadPostVideoThumbnail(postId, thumbUri, null)
+                                .addOnSuccessListener(thumbnailUrl -> {
+                                    updatePostWithVideoAndThumbnail(postId, videoUrl, thumbnailUrl);
+                                })
+                                .addOnFailureListener(e -> {
+                                    Log.e(TAG, "Error uploading video thumbnail", e);
+                                    // Fallback: update only videoUrl
+                                    updatePostWithVideoAndThumbnail(postId, videoUrl, null);
+                                });
+                    } else {
+                        // No thumbnail, just update videoUrl
+                        updatePostWithVideoAndThumbnail(postId, videoUrl, null);
+                    }
                 })
                 .addOnFailureListener(e -> {
                     Log.e(TAG, "Error uploading video", e);
+                    showProgress(false);
+                    Toast.makeText(requireContext(), getString(R.string.error_upload_failed), Toast.LENGTH_LONG).show();
+                });
+    }
+    
+    private void updatePostWithVideoAndThumbnail(String postId, String videoUrl, @Nullable String thumbnailUrl) {
+        java.util.Map<String, Object> updates = new java.util.HashMap<>();
+        updates.put("videoUrl", videoUrl);
+        if (thumbnailUrl != null) {
+            updates.put("videoThumbnailUrl", thumbnailUrl);
+        }
+        
+        postRepository.getFirestore().collection("posts").document(postId)
+                .update(updates)
+                .addOnSuccessListener(aVoid -> {
+                    clearDraft();
+                    showProgress(false);
+                    Toast.makeText(requireContext(), getString(R.string.post_uploaded), Toast.LENGTH_SHORT).show();
+                    
+                    // Reset form
+                    resetForm();
+                    
+                    // Navigate to home
+                    if (getActivity() != null && getActivity() instanceof com.example.friendzy.MainActivity) {
+                        ((com.example.friendzy.MainActivity) getActivity()).navigateToHome();
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error updating post with video URL/thumbnail", e);
                     showProgress(false);
                     Toast.makeText(requireContext(), getString(R.string.error_upload_failed), Toast.LENGTH_LONG).show();
                 });

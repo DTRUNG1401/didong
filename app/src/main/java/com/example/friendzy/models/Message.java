@@ -16,6 +16,7 @@ public class Message {
     private String text;
     private String imageUrl;
     private String videoUrl;
+    private String videoThumbnailUrl;
     private MessageType type;
     private Timestamp createdAt;
     private boolean isRead;
@@ -56,6 +57,7 @@ public class Message {
         message.setText(document.getString("text"));
         message.setImageUrl(document.getString("imageUrl"));
         message.setVideoUrl(document.getString("videoUrl"));
+        message.setVideoThumbnailUrl(document.getString("videoThumbnailUrl"));
         
         String typeStr = document.getString("type");
         if (typeStr != null) {
@@ -84,6 +86,7 @@ public class Message {
         map.put("text", text != null ? text : "");
         map.put("imageUrl", imageUrl != null ? imageUrl : "");
         map.put("videoUrl", videoUrl != null ? videoUrl : "");
+        map.put("videoThumbnailUrl", videoThumbnailUrl != null ? videoThumbnailUrl : "");
         map.put("type", type.name());
         map.put("createdAt", createdAt != null ? createdAt : Timestamp.now());
         map.put("isRead", isRead);
@@ -162,6 +165,14 @@ public class Message {
     
     public void setVideoUrl(String videoUrl) {
         this.videoUrl = videoUrl;
+    }
+    
+    public String getVideoThumbnailUrl() {
+        return videoThumbnailUrl;
+    }
+    
+    public void setVideoThumbnailUrl(String videoThumbnailUrl) {
+        this.videoThumbnailUrl = videoThumbnailUrl;
     }
     
     public MessageType getType() {

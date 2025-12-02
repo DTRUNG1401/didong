@@ -190,7 +190,13 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             } else if (message.getType() == Message.MessageType.VIDEO) {
                 ivPlayButton.setVisibility(View.VISIBLE);
                 if (message.getVideoUrl() != null && !message.getVideoUrl().isEmpty()) {
-                    ImageLoader.loadVideoThumbnail(message.getVideoUrl(), ivMedia);
+                    String thumbUrl = message.getVideoThumbnailUrl();
+                    if (thumbUrl != null && !thumbUrl.isEmpty()) {
+                        ImageLoader.loadVideoThumbnail(thumbUrl, ivMedia);
+                    } else {
+                        // Fallback: use placeholder
+                        ImageLoader.loadVideoThumbnail(null, ivMedia);
+                    }
                     
                     // Make entire media container clickable
                     ivMedia.setOnClickListener(v -> {

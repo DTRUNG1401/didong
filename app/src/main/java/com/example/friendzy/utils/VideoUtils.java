@@ -1,15 +1,19 @@
 package com.example.friendzy.utils;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.daasuu.mp4compose.composer.Mp4Composer;
+
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.util.concurrent.Future;
+import java.io.OutputStream;
 
 /**
  * Utilities cho xử lý video
@@ -33,25 +37,21 @@ public class VideoUtils {
     
     /**
      * Compress video với thông số mặc định (1080p, 3 Mbps, 30fps)
-     * TEMPORARILY DISABLED - Returns null and calls listener.onCompressionFailed()
      */
-    @Nullable
-    public static Future<Void> compressVideo(
+    public static void compressVideo(
             @NonNull Context context,
             @NonNull Uri inputUri,
             @NonNull File outputFile,
             @Nullable CompressionListener listener) {
         
-        return compressVideo(context, inputUri, outputFile, 
+        compressVideo(context, inputUri, outputFile, 
                 TARGET_WIDTH, TARGET_HEIGHT, TARGET_BITRATE, TARGET_FRAMERATE, listener);
     }
     
     /**
      * Compress video với thông số tùy chỉnh
-     * TEMPORARILY DISABLED - Returns null and calls listener.onCompressionFailed()
      */
-    @Nullable
-    public static Future<Void> compressVideo(
+    public static void compressVideo(
             @NonNull Context context,
             @NonNull Uri inputUri,
             @NonNull File outputFile,
@@ -61,15 +61,89 @@ public class VideoUtils {
             int targetFramerate,
             @Nullable CompressionListener listener) {
         
-        Log.w(TAG, "Video compression is temporarily disabled. Uploading original video without compression.");
-        Log.w(TAG, "WARNING: This will use more Firebase Storage. Please enable compression before production.");
+        Log.d(TAG, "Starting video compression using Mp4Composer");
         
-        // Notify listener that compression failed (actually disabled)
+        // Notify start
         if (listener != null) {
-            listener.onCompressionFailed(new Exception("Video compression is temporarily disabled. Please check dependency configuration."));
+            listener.onCompressionStarted();
         }
         
-        return null;
+        // Copy inputUri to a temporary file if needed (to get a real file path)
+        final File tempInputFile;
+        try {
+            tempInputFile = File.createTempFile("video_input_", ".mp4", context.getCacheDir());
+            try (InputStream in = context.getContentResolver().openInputStream(inputUri);
+                 OutputStream out = new FileOutputStream(tempInputFile)) {
+                if (in != null) {
+                    byte[] buffer = new byte[8 * 1024];
+                    int len;
+                    while ((len = in.read(buffer)) != -1) {
+                        out.write(buffer, 0, len);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error preparing input file for compression", e);
+            if (listener != null) {
+                listener.onCompressionFailed(e);
+            }
+            return;
+        }
+        
+        String inputPath = tempInputFile.getAbsolutePath();
+        String outputPath = outputFile.getAbsolutePath();
+        
+        Mp4Composer composer = new Mp4Composer(inputPath, outputPath)
+                .size(targetWidth, targetHeight)
+                .videoBitrate(targetBitrate)
+                .listener(new Mp4Composer.Listener() {
+                    @Override
+                    public void onProgress(double progress) {
+                        if (listener != null) {
+                            listener.onCompressionProgress((float) progress);
+                        }
+                    }
+                    
+                    @Override
+                    public void onCompleted() {
+                        Log.d(TAG, "Video compression completed: " + outputPath);
+                        // Delete temp input file
+                        try {
+                            if (tempInputFile != null && tempInputFile.exists()) {
+                                //noinspection ResultOfMethodCallIgnored
+                                tempInputFile.delete();
+                            }
+                        } catch (Exception ignore) {}
+                        
+                        if (listener != null) {
+                            listener.onCompressionCompleted(outputFile);
+                        }
+                    }
+                    
+                    @Override
+                    public void onCanceled() {
+                        Log.w(TAG, "Video compression canceled");
+                        if (listener != null) {
+                            listener.onCompressionFailed(new Exception("Compression canceled"));
+                        }
+                    }
+                    
+                    @Override
+                    public void onFailed(Exception exception) {
+                        Log.e(TAG, "Video compression failed", exception);
+                        // Delete output file if failed
+                        if (outputFile.exists()) {
+                            //noinspection ResultOfMethodCallIgnored
+                            outputFile.delete();
+                        }
+                        if (listener != null) {
+                            listener.onCompressionFailed(exception);
+                        }
+                    }
+                });
+        
+        // Start compression (runs on background thread internally)
+        composer.start();
     }
     
     /**
@@ -128,6 +202,46 @@ public class VideoUtils {
                 } catch (Exception e) {
                     Log.e(TAG, "Error releasing MediaMetadataRetriever", e);
                 }
+            }
+        }
+    }
+    
+    /**
+     * Generate thumbnail file (JPEG) from video Uri
+     */
+    @Nullable
+    public static File generateVideoThumbnailFile(@NonNull Context context, @NonNull Uri videoUri) {
+        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        try {
+            retriever.setDataSource(context, videoUri);
+            Bitmap bitmap = retriever.getFrameAtTime();
+            if (bitmap == null) {
+                Log.w(TAG, "Failed to get frame for thumbnail");
+                return null;
+            }
+            
+            File thumbFile = File.createTempFile("video_thumb_", ".jpg", context.getCacheDir());
+            FileOutputStream out = null;
+            try {
+                out = new FileOutputStream(thumbFile);
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out);
+                out.flush();
+                return thumbFile;
+            } finally {
+                if (out != null) {
+                    try {
+                        out.close();
+                    } catch (Exception ignore) {}
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error generating video thumbnail file", e);
+            return null;
+        } finally {
+            try {
+                retriever.release();
+            } catch (Exception e) {
+                Log.e(TAG, "Error releasing MediaMetadataRetriever (thumbnail)", e);
             }
         }
     }

@@ -15,7 +15,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.friendzy.R;
 import com.example.friendzy.models.Comment;
 import com.example.friendzy.models.Post;
-import com.example.friendzy.ui.profile.ProfileActivity;
+import com.example.friendzy.utils.VideoPlayerManager;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.squareup.picasso.Picasso;
@@ -27,6 +27,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.ui.PlayerView;
 
 public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder> {
     
@@ -122,7 +127,8 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
     
     public static class PostViewHolder extends RecyclerView.ViewHolder {
         private ImageView ivAvatar, ivPostImage, ivPlayButton;
-        private android.widget.VideoView videoView;
+        private PlayerView playerView;
+        private ExoPlayer exoPlayer;
         private TextView tvUsername, tvLikesCount, tvCaption, tvCaptionNoImage, tvViewComments, tvTimeAgo;
         private View captionLayoutNoImage, captionLayoutWithImage;
         private ImageButton btnLike, btnComment, btnShare, btnSave, btnMore;
@@ -151,7 +157,7 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             super(itemView);
             ivAvatar = itemView.findViewById(R.id.ivAvatar);
             ivPostImage = itemView.findViewById(R.id.ivPostImage);
-            videoView = itemView.findViewById(R.id.videoView);
+            playerView = itemView.findViewById(R.id.playerView);
             ivPlayButton = itemView.findViewById(R.id.ivPlayButton);
             tvUsername = itemView.findViewById(R.id.tvUsername);
             tvLikesCount = itemView.findViewById(R.id.tvLikesCount);
@@ -220,12 +226,12 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     }
                 });
             } else if (hasVideo) {
-                // Show video with VideoView
+                // Show video with ExoPlayer
                 currentPost = post;
                 ivPostImage.setVisibility(View.GONE);
-                if (videoView != null) {
-                    videoView.setVisibility(View.VISIBLE);
-                    setupVideoView(post);
+                if (playerView != null) {
+                    playerView.setVisibility(View.VISIBLE);
+                    setupPlayer(post);
                 }
             } else {
                 // No media
@@ -502,52 +508,54 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             }
         }
         
-        private void setupVideoView(Post post) {
-            if (videoView == null || post.getVideoUrl() == null || post.getVideoUrl().isEmpty()) {
+        private void setupPlayer(Post post) {
+            if (playerView == null || post.getVideoUrl() == null || post.getVideoUrl().isEmpty()) {
                 return;
             }
             
-            // Stop any previous video
+            // Release any previous player
             stopVideo();
             
             // Setup video
             try {
                 android.net.Uri videoUri = android.net.Uri.parse(post.getVideoUrl());
-                videoView.setVideoURI(videoUri);
+                if (exoPlayer == null) {
+                    exoPlayer = VideoPlayerManager.createPlayer(itemView.getContext());
+                    exoPlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
+                    playerView.setPlayer(exoPlayer);
+                }
+
+                MediaSource mediaSource = VideoPlayerManager.buildMediaSource(itemView.getContext(), videoUri);
+                exoPlayer.setMediaSource(mediaSource);
+                exoPlayer.prepare();
                 
                 // Set square aspect ratio
-                videoView.post(() -> {
-                    int width = videoView.getWidth();
+                playerView.post(() -> {
+                    int width = playerView.getWidth();
                     if (width > 0) {
-                        ViewGroup.LayoutParams params = videoView.getLayoutParams();
+                        ViewGroup.LayoutParams params = playerView.getLayoutParams();
                         params.height = width; // Square aspect ratio
-                        videoView.setLayoutParams(params);
+                        playerView.setLayoutParams(params);
                     }
                 });
                 
-                videoView.setOnPreparedListener(mp -> {
-                    // Auto-play when prepared
-                    if (isVideoVisible()) {
-                        playVideo();
+                exoPlayer.addListener(new Player.Listener() {
+                    @Override
+                    public void onPlaybackStateChanged(int playbackState) {
+                        if (playbackState == Player.STATE_READY && isVideoVisible()) {
+                            playVideo();
+                        }
+                    }
+
+                    @Override
+                    public void onPlayerError(@NonNull androidx.media3.common.PlaybackException error) {
+                        android.util.Log.e("PostAdapter", "Video error: " + error.getMessage());
                     }
                 });
-                
-                videoView.setOnCompletionListener(mp -> {
-                    // Loop video
-                    videoView.seekTo(0);
-                    if (isVideoVisible()) {
-                        videoView.start();
-                    }
-                });
-                
-                videoView.setOnErrorListener((mp, what, extra) -> {
-                    android.util.Log.e("PostAdapter", "Video error: what=" + what + ", extra=" + extra);
-                    return true;
-                });
-                
+
                 // Click to pause/resume
-                videoView.setOnClickListener(v -> {
-                    if (videoView.isPlaying()) {
+                playerView.setOnClickListener(v -> {
+                    if (exoPlayer != null && exoPlayer.isPlaying()) {
                         pauseVideo();
                     } else {
                         playVideo();
@@ -560,24 +568,24 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         }
         
         private boolean isVideoVisible() {
-            if (videoView == null) return false;
+            if (playerView == null) return false;
             
             android.graphics.Rect rect = new android.graphics.Rect();
-            boolean isVisible = videoView.getGlobalVisibleRect(rect);
+            boolean isVisible = playerView.getGlobalVisibleRect(rect);
             if (isVisible) {
                 // Check if at least 50% of video is visible
                 int visibleHeight = rect.bottom - rect.top;
-                int totalHeight = videoView.getHeight();
+                int totalHeight = playerView.getHeight();
                 return totalHeight > 0 && (visibleHeight * 100 / totalHeight) >= 50;
             }
             return false;
         }
         
         public void playVideo() {
-            if (videoView != null && currentPost != null && currentPost.hasVideo()) {
+            if (exoPlayer != null && currentPost != null && currentPost.hasVideo()) {
                 try {
-                    if (!videoView.isPlaying()) {
-                        videoView.start();
+                    if (!exoPlayer.isPlaying()) {
+                        exoPlayer.play();
                         isVideoPlaying = true;
                         if (ivPlayButton != null) {
                             ivPlayButton.setVisibility(View.GONE);
@@ -590,9 +598,9 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         }
         
         public void pauseVideo() {
-            if (videoView != null && videoView.isPlaying()) {
+            if (exoPlayer != null && exoPlayer.isPlaying()) {
                 try {
-                    videoView.pause();
+                    exoPlayer.pause();
                     isVideoPlaying = false;
                     if (ivPlayButton != null) {
                         ivPlayButton.setVisibility(View.VISIBLE);
@@ -604,26 +612,28 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         }
         
         public void stopVideo() {
-            if (videoView != null) {
+            if (exoPlayer != null) {
                 try {
-                    videoView.stopPlayback();
-                    isVideoPlaying = false;
-                    if (ivPlayButton != null) {
-                        ivPlayButton.setVisibility(View.VISIBLE);
-                    }
+                    exoPlayer.stop();
+                    exoPlayer.release();
                 } catch (Exception e) {
-                    android.util.Log.e("PostAdapter", "Error stopping video", e);
+                    android.util.Log.e("PostAdapter", "Error releasing player", e);
                 }
+                exoPlayer = null;
+            }
+            isVideoPlaying = false;
+            if (ivPlayButton != null) {
+                ivPlayButton.setVisibility(View.VISIBLE);
             }
         }
         
         public void checkAndPlayVideo() {
-            if (currentPost != null && currentPost.hasVideo() && videoView != null) {
+            if (currentPost != null && currentPost.hasVideo() && playerView != null) {
                 if (isVideoVisible()) {
-                    if (videoView.getCurrentPosition() == 0) {
-                        // Video not started yet, prepare and play
-                        setupVideoView(currentPost);
-                    } else if (!videoView.isPlaying()) {
+                    if (exoPlayer == null) {
+                        // Player not started yet, prepare and play
+                        setupPlayer(currentPost);
+                    } else if (!exoPlayer.isPlaying()) {
                         playVideo();
                     }
                 } else {
