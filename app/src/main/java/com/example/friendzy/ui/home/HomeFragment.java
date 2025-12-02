@@ -78,6 +78,24 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
         }
     }
     
+    @Override
+    public void onPause() {
+        super.onPause();
+        // Pause any playing video when fragment is paused
+        if (postAdapter != null) {
+            postAdapter.pauseCurrentVideo();
+        }
+    }
+    
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        // Stop all videos when view is destroyed
+        if (postAdapter != null) {
+            postAdapter.pauseCurrentVideo();
+        }
+    }
+    
     private void initViews(View view) {
         rvPosts = view.findViewById(R.id.rvPosts);
         swipeRefreshLayout = view.findViewById(R.id.swipeRefreshLayout);
@@ -624,7 +642,10 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
     private void handleVideoPlayback(LinearLayoutManager layoutManager, int firstVisible, int visibleCount) {
         if (postAdapter == null || rvPosts == null) return;
         
-        // Auto-play/pause các video trong vùng nhìn thấy
+        // Find the most visible video
+        PostAdapter.PostViewHolder mostVisibleVideoHolder = null;
+        int maxVisibility = 0;
+        
         for (int i = 0; i < visibleCount; i++) {
             int position = firstVisible + i;
             if (position >= 0 && position < posts.size()) {
@@ -635,12 +656,28 @@ public class HomeFragment extends Fragment implements PostAdapter.OnPostInteract
                         RecyclerView.ViewHolder holder = rvPosts.getChildViewHolder(view);
                         if (holder instanceof PostAdapter.PostViewHolder) {
                             PostAdapter.PostViewHolder videoHolder = (PostAdapter.PostViewHolder) holder;
-                            // ViewHolder sẽ tự kiểm tra độ hiển thị và play/pause phù hợp
+                            
+                            // Prepare video if not prepared yet
                             videoHolder.checkAndPlayVideo();
+                            
+                            // Check visibility percentage
+                            int visibility = videoHolder.getVideoVisibilityPercentage();
+                            if (visibility > maxVisibility && visibility >= 50) {
+                                maxVisibility = visibility;
+                                mostVisibleVideoHolder = videoHolder;
+                            }
                         }
                     }
                 }
             }
+        }
+        
+        // Play only the most visible video
+        if (mostVisibleVideoHolder != null) {
+            postAdapter.playVideo(mostVisibleVideoHolder);
+        } else {
+            // No video is visible enough, pause current video
+            postAdapter.pauseCurrentVideo();
         }
         
         // Prefetch video cho các bài sắp xuất hiện (ví dụ 1 bài phía dưới vùng nhìn thấy)

@@ -40,6 +40,9 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
     private Map<String, Boolean> expandedComments = new HashMap<>(); // Track which posts have expanded comments
     private Map<String, List<Comment>> commentsCache = new HashMap<>(); // Cache comments
     
+    // Video playback management - only one video plays at a time
+    private PostViewHolder currentlyPlayingHolder = null;
+    
     public interface OnPostInteractionListener {
         void onLikeClick(Post post, int position);
         void onCommentClick(Post post);
@@ -89,7 +92,46 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
     public void onViewRecycled(@NonNull PostViewHolder holder) {
         super.onViewRecycled(holder);
         // Stop video when view is recycled
+        if (currentlyPlayingHolder == holder) {
+            currentlyPlayingHolder = null;
+        }
         holder.stopVideo();
+    }
+    
+    /**
+     * Stop currently playing video and play a new one
+     */
+    public void playVideo(PostViewHolder holder) {
+        if (currentlyPlayingHolder == holder) {
+            // Already playing this video
+            return;
+        }
+        
+        // Stop currently playing video
+        if (currentlyPlayingHolder != null) {
+            currentlyPlayingHolder.pauseVideo();
+        }
+        
+        // Play new video
+        currentlyPlayingHolder = holder;
+        holder.playVideo();
+    }
+    
+    /**
+     * Pause currently playing video
+     */
+    public void pauseCurrentVideo() {
+        if (currentlyPlayingHolder != null) {
+            currentlyPlayingHolder.pauseVideo();
+            currentlyPlayingHolder = null;
+        }
+    }
+    
+    /**
+     * Get currently playing holder
+     */
+    public PostViewHolder getCurrentlyPlayingHolder() {
+        return currentlyPlayingHolder;
     }
     
     public void onVideoVisibilityChanged(int position) {
@@ -577,12 +619,18 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     }
                 });
 
-                // Click to pause/resume
+                // Click to pause/resume or switch to this video
                 playerView.setOnClickListener(v -> {
-                    if (exoPlayer != null && exoPlayer.isPlaying()) {
-                        pauseVideo();
+                    if (adapter.getCurrentlyPlayingHolder() == this) {
+                        // This video is currently playing, toggle pause/play
+                        if (exoPlayer != null && exoPlayer.isPlaying()) {
+                            pauseVideo();
+                        } else {
+                            playVideo();
+                        }
                     } else {
-                        playVideo();
+                        // Switch to this video
+                        adapter.playVideo(this);
                     }
                 });
                 
@@ -655,16 +703,45 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             if (currentPost != null && currentPost.hasVideo() && playerView != null) {
                 if (isVideoVisible()) {
                     if (exoPlayer == null) {
-                        // Player not started yet, prepare and play
+                        // Player not started yet, prepare it (but don't auto-play)
                         setupPlayer(currentPost);
-                    } else if (!exoPlayer.isPlaying()) {
-                        playVideo();
                     }
+                    // Don't auto-play here, let the adapter decide which video to play
                 } else {
                     // Video not visible, pause it
-                    pauseVideo();
+                    if (adapter.getCurrentlyPlayingHolder() == this) {
+                        pauseVideo();
+                    }
                 }
             }
+        }
+        
+        /**
+         * Check if this video is visible enough to be considered for playback
+         */
+        public boolean isVideoVisibleEnough() {
+            if (playerView == null || currentPost == null || !currentPost.hasVideo()) {
+                return false;
+            }
+            return isVideoVisible();
+        }
+        
+        /**
+         * Get the visibility percentage of this video
+         */
+        public int getVideoVisibilityPercentage() {
+            if (playerView == null) return 0;
+            
+            android.graphics.Rect rect = new android.graphics.Rect();
+            boolean isVisible = playerView.getGlobalVisibleRect(rect);
+            if (isVisible) {
+                int visibleHeight = rect.bottom - rect.top;
+                int totalHeight = playerView.getHeight();
+                if (totalHeight > 0) {
+                    return (visibleHeight * 100 / totalHeight);
+                }
+            }
+            return 0;
         }
         
         private void updateLikeButton(boolean isLiked) {
