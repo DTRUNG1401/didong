@@ -144,6 +144,23 @@ public class MessageRepository {
     }
     
     /**
+     * Get unread message count for a conversation
+     */
+    private Task<Integer> getUnreadCount(String conversationId, String currentUserId) {
+        return firestore.collection(COLLECTION_MESSAGES)
+                .whereEqualTo("conversationId", conversationId)
+                .whereEqualTo("receiverId", currentUserId)
+                .whereEqualTo("isRead", false)
+                .get()
+                .continueWith(task -> {
+                    if (task.isSuccessful() && task.getResult() != null) {
+                        return task.getResult().size();
+                    }
+                    return 0;
+                });
+    }
+    
+    /**
      * Upload image to Firebase Storage with compression
      */
     public Task<String> uploadImage(Uri imageUri, String conversationId) {
@@ -564,21 +581,35 @@ public class MessageRepository {
                         for (QueryDocumentSnapshot document : snapshots) {
                             Conversation conversation = Conversation.fromDocument(document);
                             
-                            // Get other user info
+                            // Get other user info and unread count
                             String otherUserId = conversation.getOtherUserId(currentUserId);
                             if (otherUserId != null) {
-                                Task<Conversation> conversationTask = getUserInfo(otherUserId)
-                                        .continueWith(userTask -> {
-                                            if (userTask.isSuccessful() && userTask.getResult() != null) {
-                                                User otherUser = userTask.getResult();
-                                                conversation.setOtherUserId(otherUserId);
+                                final String finalOtherUserId = otherUserId;
+                                Task<Conversation> conversationTask = Tasks.whenAllSuccess(
+                                        getUserInfo(otherUserId),
+                                        getUnreadCount(conversation.getConversationId(), currentUserId)
+                                ).continueWith(task -> {
+                                    if (task.isSuccessful()) {
+                                        List<Object> results = task.getResult();
+                                        if (results.size() >= 2) {
+                                            User otherUser = (User) results.get(0);
+                                            Integer unreadCount = (Integer) results.get(1);
+                                            
+                                            if (otherUser != null) {
+                                                conversation.setOtherUserId(finalOtherUserId);
                                                 conversation.setOtherUserName(otherUser.getUsername());
                                                 conversation.setOtherUserAvatarUrl(otherUser.getAvatarUrl());
                                                 conversation.setOnline(otherUser.isOnline());
                                                 conversation.setLastSeen(otherUser.getLastSeen());
                                             }
-                                            return conversation;
-                                        });
+                                            
+                                            if (unreadCount != null) {
+                                                conversation.setUnreadCount(unreadCount);
+                                            }
+                                        }
+                                    }
+                                    return conversation;
+                                });
                                 
                                 conversationTasks.add(conversationTask);
                             }

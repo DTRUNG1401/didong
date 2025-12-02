@@ -227,7 +227,7 @@ public class MainActivity extends AppCompatActivity {
         
         String currentUserId = authRepository.getCurrentUser().getUid();
         
-        // Listen to messages to count unread messages
+        // Listen to messages to count unread messages for Chat badge
         unreadMessagesListener = com.google.firebase.firestore.FirebaseFirestore.getInstance()
                 .collection("messages")
                 .whereEqualTo("receiverId", currentUserId)
@@ -243,6 +243,23 @@ public class MainActivity extends AppCompatActivity {
                         updateChatBadge(unreadCount);
                     }
                 });
+        
+        // Listen to notifications for Notifications badge
+        com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                .collection("notifications")
+                .whereEqualTo("userId", currentUserId)
+                .whereEqualTo("isRead", false)
+                .addSnapshotListener((snapshots, error) -> {
+                    if (error != null) {
+                        Log.e(TAG, "Error listening to notifications for badge", error);
+                        return;
+                    }
+                    
+                    if (snapshots != null) {
+                        int notificationCount = snapshots.size();
+                        updateNotificationsBadge(notificationCount);
+                    }
+                });
     }
     
     /**
@@ -252,6 +269,24 @@ public class MainActivity extends AppCompatActivity {
         if (bottomNavigation != null) {
             com.google.android.material.badge.BadgeDrawable badge = 
                     bottomNavigation.getOrCreateBadge(R.id.nav_chat);
+            
+            if (count > 0) {
+                badge.setVisible(true);
+                badge.setNumber(count);
+                badge.setBackgroundColor(getResources().getColor(R.color.error, null));
+            } else {
+                badge.setVisible(false);
+            }
+        }
+    }
+    
+    /**
+     * Update notifications badge with unread count
+     */
+    private void updateNotificationsBadge(int count) {
+        if (bottomNavigation != null) {
+            com.google.android.material.badge.BadgeDrawable badge = 
+                    bottomNavigation.getOrCreateBadge(R.id.nav_notifications);
             
             if (count > 0) {
                 badge.setVisible(true);

@@ -35,4 +35,10 @@
     
     <!-- Message Colors -->
     <color name="message_received_bg">#EEEEEE</color>
+    
+    <!-- Notification Colors -->
+    <color name="notification_unread_bg">#F5F5F5</color>
+    
+    <!-- Additional Text Colors -->
+    <color name="text_tertiary">#9E9E9E</color>
 </resources>
