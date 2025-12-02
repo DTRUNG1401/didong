@@ -1,9 +1,9 @@
 package com.example.friendzy.utils;
 
+import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Matrix;
-import android.media.ExifInterface;
+import android.net.Uri;
+import android.provider.MediaStore;
 import android.util.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -11,155 +11,159 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 
 /**
- * Utilities cho xử lý ảnh
- * Bao gồm: resize, compress, upload
+ * Utility class for image compression and optimization
  */
 public class ImageUtils {
     private static final String TAG = "ImageUtils";
+    
+    // Max dimensions for images
     private static final int MAX_IMAGE_WIDTH = 1080;
     private static final int MAX_IMAGE_HEIGHT = 1080;
-    private static final int COMPRESSION_QUALITY = 85;
+    
+    // Compression quality (0-100)
+    private static final int JPEG_QUALITY = 80;
     
     /**
-     * Resize và compress ảnh trước khi upload (sử dụng kích thước mặc định)
-     * @param imagePath Đường dẫn file ảnh gốc
-     * @return File đã được resize và compress, hoặc null nếu có lỗi
+     * Compress image before upload
+     * @param context Context
+     * @param imageUri Original image URI
+     * @return Compressed image file
+     */
+    public static File compressImage(Context context, Uri imageUri) throws IOException {
+        // Load bitmap from URI
+        Bitmap originalBitmap = MediaStore.Images.Media.getBitmap(
+                context.getContentResolver(), imageUri);
+        
+        if (originalBitmap == null) {
+            throw new IOException("Failed to load image");
+        }
+        
+        // Calculate new dimensions
+        int width = originalBitmap.getWidth();
+        int height = originalBitmap.getHeight();
+        
+        float scale = Math.min(
+                (float) MAX_IMAGE_WIDTH / width,
+                (float) MAX_IMAGE_HEIGHT / height
+        );
+        
+        // Only scale down if image is larger than max dimensions
+        if (scale < 1.0f) {
+            int newWidth = Math.round(width * scale);
+            int newHeight = Math.round(height * scale);
+            
+            Bitmap scaledBitmap = Bitmap.createScaledBitmap(
+                    originalBitmap, newWidth, newHeight, true);
+            
+            // Recycle original bitmap
+            if (scaledBitmap != originalBitmap) {
+                originalBitmap.recycle();
+            }
+            originalBitmap = scaledBitmap;
+        }
+        
+        // Compress to JPEG
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        originalBitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, baos);
+        byte[] imageBytes = baos.toByteArray();
+        
+        // Save to temp file
+        File tempFile = File.createTempFile("compressed_", ".jpg", context.getCacheDir());
+        FileOutputStream fos = new FileOutputStream(tempFile);
+        fos.write(imageBytes);
+        fos.close();
+        baos.close();
+        
+        // Recycle bitmap
+        originalBitmap.recycle();
+        
+        Log.d(TAG, "Image compressed: " + (imageBytes.length / 1024) + " KB");
+        
+        return tempFile;
+    }
+    
+    /**
+     * Get compressed image URI
+     */
+    public static Uri getCompressedImageUri(Context context, Uri originalUri) {
+        try {
+            File compressedFile = compressImage(context, originalUri);
+            return Uri.fromFile(compressedFile);
+        } catch (IOException e) {
+            Log.e(TAG, "Error compressing image", e);
+            return originalUri; // Fallback to original
+        }
+    }
+    
+    /**
+     * Resize and compress image from file path
+     * @param imagePath Path to image file
+     * @return Compressed image file
      */
     public static File resizeAndCompressImage(String imagePath) {
-        return resizeAndCompressImage(imagePath, MAX_IMAGE_WIDTH, MAX_IMAGE_HEIGHT);
-    }
-    
-    /**
-     * Tính toán inSampleSize để resize ảnh
-     */
-    private static int calculateInSampleSize(BitmapFactory.Options options, 
-                                            int reqWidth, int reqHeight) {
-        final int height = options.outHeight;
-        final int width = options.outWidth;
-        int inSampleSize = 1;
-        
-        if (height > reqHeight || width > reqWidth) {
-            final int halfHeight = height / 2;
-            final int halfWidth = width / 2;
-            
-            while ((halfHeight / inSampleSize) >= reqHeight 
-                    && (halfWidth / inSampleSize) >= reqWidth) {
-                inSampleSize *= 2;
-            }
+        if (imagePath == null || imagePath.isEmpty()) {
+            return null;
         }
         
-        return inSampleSize;
-    }
-    
-    /**
-     * Xử lý rotation của ảnh dựa trên EXIF data
-     */
-    private static Bitmap handleImageRotation(Bitmap bitmap, String imagePath) {
         try {
-            ExifInterface exif = new ExifInterface(imagePath);
-            int orientation = exif.getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL
-            );
-            
-            Matrix matrix = new Matrix();
-            switch (orientation) {
-                case ExifInterface.ORIENTATION_ROTATE_90:
-                    matrix.postRotate(90);
-                    break;
-                case ExifInterface.ORIENTATION_ROTATE_180:
-                    matrix.postRotate(180);
-                    break;
-                case ExifInterface.ORIENTATION_ROTATE_270:
-                    matrix.postRotate(270);
-                    break;
-                case ExifInterface.ORIENTATION_FLIP_HORIZONTAL:
-                    matrix.postScale(-1, 1);
-                    break;
-                case ExifInterface.ORIENTATION_FLIP_VERTICAL:
-                    matrix.postScale(1, -1);
-                    break;
-                default:
-                    return bitmap;
-            }
-            
-            return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), 
-                                     bitmap.getHeight(), matrix, true);
-        } catch (IOException e) {
-            Log.e(TAG, "Error reading EXIF data", e);
-            return bitmap;
-        }
-    }
-    
-    /**
-     * Compress ảnh avatar (kích thước nhỏ hơn: 400x400)
-     */
-    public static File compressAvatar(String imagePath) {
-        return resizeAndCompressImage(imagePath, 400, 400);
-    }
-    
-    /**
-     * Resize và compress ảnh với kích thước tùy chỉnh
-     */
-    public static File resizeAndCompressImage(String imagePath, int maxWidth, int maxHeight) {
-        try {
-            File originalFile = new File(imagePath);
-            if (!originalFile.exists()) {
+            File imageFile = new File(imagePath);
+            if (!imageFile.exists()) {
                 Log.e(TAG, "Image file does not exist: " + imagePath);
                 return null;
             }
             
-            // Đọc ảnh gốc
-            BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(imagePath, options);
-            
-            // Tính toán scale factor
-            int scaleFactor = calculateInSampleSize(options, maxWidth, maxHeight);
-            
-            // Decode ảnh với scale factor
-            options.inJustDecodeBounds = false;
-            options.inSampleSize = scaleFactor;
-            Bitmap bitmap = BitmapFactory.decodeFile(imagePath, options);
-            
-            if (bitmap == null) {
-                Log.e(TAG, "Failed to decode image");
+            // Load bitmap from file
+            Bitmap originalBitmap = android.graphics.BitmapFactory.decodeFile(imagePath);
+            if (originalBitmap == null) {
+                Log.e(TAG, "Failed to decode image: " + imagePath);
                 return null;
             }
             
-            // Xử lý rotation nếu cần
-            bitmap = handleImageRotation(bitmap, imagePath);
+            // Calculate new dimensions
+            int width = originalBitmap.getWidth();
+            int height = originalBitmap.getHeight();
             
-            // Resize nếu vẫn còn lớn
-            if (bitmap.getWidth() > maxWidth || bitmap.getHeight() > maxHeight) {
-                bitmap = Bitmap.createScaledBitmap(
-                    bitmap,
-                    maxWidth,
-                    maxHeight,
-                    true
-                );
+            float scale = Math.min(
+                    (float) MAX_IMAGE_WIDTH / width,
+                    (float) MAX_IMAGE_HEIGHT / height
+            );
+            
+            // Only scale down if image is larger than max dimensions
+            if (scale < 1.0f) {
+                int newWidth = Math.round(width * scale);
+                int newHeight = Math.round(height * scale);
+                
+                Bitmap scaledBitmap = Bitmap.createScaledBitmap(
+                        originalBitmap, newWidth, newHeight, true);
+                
+                // Recycle original bitmap
+                if (scaledBitmap != originalBitmap) {
+                    originalBitmap.recycle();
+                }
+                originalBitmap = scaledBitmap;
             }
             
-            // Compress và lưu vào file mới
-            File compressedFile = new File(originalFile.getParent(), "compressed_" + originalFile.getName());
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            bitmap.compress(Bitmap.CompressFormat.JPEG, COMPRESSION_QUALITY, outputStream);
+            // Compress to JPEG
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            originalBitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, baos);
+            byte[] imageBytes = baos.toByteArray();
             
-            FileOutputStream fileOutputStream = new FileOutputStream(compressedFile);
-            fileOutputStream.write(outputStream.toByteArray());
-            fileOutputStream.flush();
-            fileOutputStream.close();
+            // Save to temp file
+            File tempFile = File.createTempFile("compressed_", ".jpg", 
+                    new File(android.os.Environment.getExternalStorageDirectory(), "temp"));
+            FileOutputStream fos = new FileOutputStream(tempFile);
+            fos.write(imageBytes);
+            fos.close();
+            baos.close();
             
-            // Recycle bitmap để giải phóng memory
-            bitmap.recycle();
+            // Recycle bitmap
+            originalBitmap.recycle();
             
-            Log.d(TAG, "Image compressed successfully. Original: " + originalFile.length() + 
-                  " bytes, Compressed: " + compressedFile.length() + " bytes");
+            Log.d(TAG, "Image resized and compressed: " + (imageBytes.length / 1024) + " KB");
             
-            return compressedFile;
-            
+            return tempFile;
         } catch (Exception e) {
-            Log.e(TAG, "Error compressing image", e);
+            Log.e(TAG, "Error resizing and compressing image", e);
             return null;
         }
     }

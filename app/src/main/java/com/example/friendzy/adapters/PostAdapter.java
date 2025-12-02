@@ -19,6 +19,7 @@ import com.example.friendzy.ui.profile.ProfileActivity;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.squareup.picasso.Picasso;
+import com.example.friendzy.utils.ImageLoader;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -188,16 +189,8 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             // Set username
             tvUsername.setText(post.getUsername());
             
-            // Load avatar
-            if (post.getUserAvatarUrl() != null && !post.getUserAvatarUrl().isEmpty()) {
-                Picasso.get()
-                        .load(post.getUserAvatarUrl())
-                        .placeholder(R.drawable.ic_launcher_foreground)
-                        .error(R.drawable.ic_launcher_foreground)
-                        .into(ivAvatar);
-            } else {
-                ivAvatar.setImageResource(R.drawable.ic_launcher_foreground);
-            }
+            // Load avatar with optimization
+            ImageLoader.loadAvatar(post.getUserAvatarUrl(), ivAvatar);
             
             // Load post media (image or video) with square aspect ratio (Instagram-style)
             boolean hasImage = post.hasImages() && post.getImageUrls().size() > 0;
@@ -218,11 +211,7 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     }
                 });
                 
-                Picasso.get()
-                        .load(post.getImageUrls().get(0))
-                        .placeholder(R.drawable.ic_launcher_foreground)
-                        .error(R.drawable.ic_launcher_foreground)
-                        .into(ivPostImage);
+                ImageLoader.loadPostImage(post.getImageUrls().get(0), ivPostImage);
                 
                 // Click on image to view post details
                 ivPostImage.setOnClickListener(v -> {

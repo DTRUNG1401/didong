@@ -140,7 +140,7 @@ public class MessageRepository {
     }
     
     /**
-     * Upload image to Firebase Storage
+     * Upload image to Firebase Storage with compression
      */
     public Task<String> uploadImage(Uri imageUri, String conversationId) {
         String currentUserId = auth.getCurrentUser() != null ? auth.getCurrentUser().getUid() : null;
@@ -148,6 +148,25 @@ public class MessageRepository {
             return Tasks.forException(new Exception("User not logged in"));
         }
         
+        // Compress image before upload
+        return Tasks.call(() -> {
+            android.content.Context context = com.google.firebase.FirebaseApp.getInstance().getApplicationContext();
+            java.io.File compressedFile = com.example.friendzy.utils.ImageUtils.compressImage(context, imageUri);
+            return android.net.Uri.fromFile(compressedFile);
+        }).continueWithTask(compressTask -> {
+            if (!compressTask.isSuccessful()) {
+                Log.w(TAG, "Image compression failed, using original", compressTask.getException());
+                // Fallback to original if compression fails
+                return uploadImageFile(imageUri, conversationId);
+            }
+            return uploadImageFile(compressTask.getResult(), conversationId);
+        });
+    }
+    
+    /**
+     * Upload image file to Storage
+     */
+    private Task<String> uploadImageFile(Uri imageUri, String conversationId) {
         String fileName = "chat_image_" + System.currentTimeMillis() + ".jpg";
         StorageReference imageRef = storage.getReference()
                 .child("messages")

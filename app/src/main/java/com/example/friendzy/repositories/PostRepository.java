@@ -784,7 +784,7 @@ public class PostRepository {
     }
     
     /**
-     * Upload ảnh lên Firebase Storage
+     * Upload ảnh lên Firebase Storage với compression
      * @param postId ID của post
      * @param imageUri URI của ảnh
      * @param imageIndex Index của ảnh (0, 1, 2...)
@@ -798,38 +798,52 @@ public class PostRepository {
             return Tasks.forException(new Exception("User not logged in"));
         }
         
-        StorageReference imageRef = storage.getReference()
-                .child("posts")
-                .child(postId)
-                .child("images")
-                .child("image_" + imageIndex + ".jpg");
-        
-        com.google.firebase.storage.StorageMetadata metadata = 
-                new com.google.firebase.storage.StorageMetadata.Builder()
-                        .setContentType("image/jpeg")
-                        .setCustomMetadata("postId", postId)
-                        .setCustomMetadata("userId", userId)
-                        .setCustomMetadata("imageIndex", String.valueOf(imageIndex))
-                        .build();
-        
-        UploadTask uploadTask = imageRef.putFile(imageUri, metadata);
-        
-        if (progressListener != null) {
-            uploadTask.addOnProgressListener(progressListener);
-        }
-        
-        return uploadTask.continueWithTask(task -> {
-            if (!task.isSuccessful()) {
-                Log.e(TAG, "Error uploading image", task.getException());
-                throw task.getException();
+        // Compress image before upload
+        return Tasks.call(() -> {
+            android.content.Context context = com.google.firebase.FirebaseApp.getInstance().getApplicationContext();
+            java.io.File compressedFile = com.example.friendzy.utils.ImageUtils.compressImage(context, imageUri);
+            return android.net.Uri.fromFile(compressedFile);
+        }).continueWithTask(compressTask -> {
+            Uri uploadUri = imageUri; // Default to original
+            if (compressTask.isSuccessful()) {
+                uploadUri = compressTask.getResult();
+            } else {
+                Log.w(TAG, "Image compression failed, using original", compressTask.getException());
             }
-            return imageRef.getDownloadUrl();
-        }).continueWith(task -> {
-            if (!task.isSuccessful()) {
-                Log.e(TAG, "Error getting download URL", task.getException());
-                throw task.getException();
+            
+            StorageReference imageRef = storage.getReference()
+                    .child("posts")
+                    .child(postId)
+                    .child("images")
+                    .child("image_" + imageIndex + ".jpg");
+            
+            com.google.firebase.storage.StorageMetadata metadata = 
+                    new com.google.firebase.storage.StorageMetadata.Builder()
+                            .setContentType("image/jpeg")
+                            .setCustomMetadata("postId", postId)
+                            .setCustomMetadata("userId", userId)
+                            .setCustomMetadata("imageIndex", String.valueOf(imageIndex))
+                            .build();
+            
+            UploadTask uploadTask = imageRef.putFile(uploadUri, metadata);
+            
+            if (progressListener != null) {
+                uploadTask.addOnProgressListener(progressListener);
             }
-            return task.getResult().toString();
+            
+            return uploadTask.continueWithTask(task -> {
+                if (!task.isSuccessful()) {
+                    Log.e(TAG, "Error uploading image", task.getException());
+                    throw task.getException();
+                }
+                return imageRef.getDownloadUrl();
+            }).continueWith(task -> {
+                if (!task.isSuccessful()) {
+                    Log.e(TAG, "Error getting download URL", task.getException());
+                    throw task.getException();
+                }
+                return task.getResult().toString();
+            });
         });
     }
     

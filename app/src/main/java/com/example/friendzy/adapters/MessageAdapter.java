@@ -13,6 +13,7 @@ import com.example.friendzy.R;
 import com.example.friendzy.models.Message;
 import com.google.firebase.auth.FirebaseAuth;
 import com.squareup.picasso.Picasso;
+import com.example.friendzy.utils.ImageLoader;
 import java.text.SimpleDateFormat;
 import java.util.List;
 import java.util.Locale;
@@ -169,15 +170,11 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 tvTime.setTextColor(itemView.getContext().getColor(R.color.text_secondary));
             }
             
-            // Load media
+            // Load media with optimization
             if (message.getType() == Message.MessageType.IMAGE) {
                 ivPlayButton.setVisibility(View.GONE);
                 if (message.getImageUrl() != null && !message.getImageUrl().isEmpty()) {
-                    Picasso.get()
-                            .load(message.getImageUrl())
-                            .placeholder(R.drawable.placeholder_image)
-                            .error(R.drawable.placeholder_image)
-                            .into(ivMedia);
+                    ImageLoader.loadChatImage(message.getImageUrl(), ivMedia);
                     
                     // Make image clickable to view full screen
                     ivMedia.setOnClickListener(v -> {
@@ -193,19 +190,7 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             } else if (message.getType() == Message.MessageType.VIDEO) {
                 ivPlayButton.setVisibility(View.VISIBLE);
                 if (message.getVideoUrl() != null && !message.getVideoUrl().isEmpty()) {
-                    // Load video thumbnail placeholder
-                    // Note: For better video thumbnails, consider using Glide library
-                    // which can extract thumbnails from video URLs
-                    try {
-                        Picasso.get()
-                                .load(R.drawable.placeholder_video)
-                                .placeholder(R.drawable.placeholder_video)
-                                .error(R.drawable.placeholder_video)
-                                .into(ivMedia);
-                    } catch (Exception e) {
-                        // Fallback if placeholder doesn't exist
-                        ivMedia.setImageResource(android.R.drawable.ic_media_play);
-                    }
+                    ImageLoader.loadVideoThumbnail(message.getVideoUrl(), ivMedia);
                     
                     // Make entire media container clickable
                     ivMedia.setOnClickListener(v -> {
