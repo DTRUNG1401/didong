@@ -8,6 +8,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -150,18 +151,28 @@ public class NotificationsFragment extends Fragment implements NotificationAdapt
                    notification.getType() == Notification.NotificationType.REPLY) {
             // Open post detail
             String postId = notification.getReferenceId();
+            Log.d(TAG, "Opening post detail for notification type: " + notification.getType() + ", postId: " + postId);
+            
             if (postId != null && !postId.isEmpty()) {
                 Intent intent = new Intent(getContext(), com.example.friendzy.ui.post.PostDetailActivity.class);
-                intent.putExtra("postId", postId);
+                intent.putExtra("post_id", postId);  // PostDetailActivity expects "post_id"
                 startActivity(intent);
+            } else {
+                Log.e(TAG, "PostId is null or empty for notification: " + notification.getNotificationId());
+                Toast.makeText(getContext(), R.string.post_not_found, Toast.LENGTH_SHORT).show();
             }
         } else if (notification.getType() == Notification.NotificationType.MENTION) {
             // Open post detail (mention in comment)
             String postId = notification.getReferenceId();
+            Log.d(TAG, "Opening post detail for mention, postId: " + postId);
+            
             if (postId != null && !postId.isEmpty()) {
                 Intent intent = new Intent(getContext(), com.example.friendzy.ui.post.PostDetailActivity.class);
-                intent.putExtra("postId", postId);
+                intent.putExtra("post_id", postId);  // PostDetailActivity expects "post_id"
                 startActivity(intent);
+            } else {
+                Log.e(TAG, "PostId is null or empty for mention notification: " + notification.getNotificationId());
+                Toast.makeText(getContext(), R.string.post_not_found, Toast.LENGTH_SHORT).show();
             }
         }
     }

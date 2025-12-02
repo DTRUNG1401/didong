@@ -10,6 +10,8 @@ import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.annotation.OptIn;
+import androidx.media3.common.util.UnstableApi;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.friendzy.R;
@@ -268,14 +270,49 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     }
                 });
             } else if (hasVideo) {
-                // Show video with ExoPlayer - fit to content
+                // Show video thumbnail with play button
                 mediaContainer.setVisibility(View.VISIBLE);
                 currentPost = post;
-                ivPostImage.setVisibility(View.GONE);
+                
+                // Show thumbnail instead of video player initially
+                ivPostImage.setVisibility(View.VISIBLE);
+                ivPlayButton.setVisibility(View.VISIBLE);
                 if (playerView != null) {
-                    playerView.setVisibility(View.VISIBLE);
-                    setupPlayer(post);
+                    playerView.setVisibility(View.GONE);
                 }
+                
+                // Load video thumbnail (first frame or custom thumbnail)
+                if (post.getVideoThumbnailUrl() != null && !post.getVideoThumbnailUrl().isEmpty()) {
+                    // Use custom thumbnail if available
+                    Picasso.get()
+                            .load(post.getVideoThumbnailUrl())
+                            .placeholder(R.drawable.ic_launcher_foreground)
+                            .error(R.drawable.ic_launcher_foreground)
+                            .into(ivPostImage);
+                } else {
+                    // Use placeholder for video (black background with play icon overlay)
+                    ivPostImage.setImageResource(R.drawable.ic_launcher_foreground);
+                }
+                
+                // Click play button to start video
+                ivPlayButton.setOnClickListener(v -> {
+                    ivPostImage.setVisibility(View.GONE);
+                    ivPlayButton.setVisibility(View.GONE);
+                    if (playerView != null) {
+                        playerView.setVisibility(View.VISIBLE);
+                        setupPlayerAndPlay(post);
+                    }
+                });
+                
+                // Click thumbnail to start video
+                ivPostImage.setOnClickListener(v -> {
+                    ivPostImage.setVisibility(View.GONE);
+                    ivPlayButton.setVisibility(View.GONE);
+                    if (playerView != null) {
+                        playerView.setVisibility(View.VISIBLE);
+                        setupPlayerAndPlay(post);
+                    }
+                });
             } else {
                 // No media - hide container completely
                 mediaContainer.setVisibility(View.GONE);
@@ -554,8 +591,9 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                 rvComments.setAdapter(commentAdapter);
             }
         }
-        
-        private void setupPlayer(Post post) {
+
+        @OptIn(markerClass = UnstableApi.class)
+        private void setupPlayerAndPlay(Post post) {
             if (playerView == null || post.getVideoUrl() == null || post.getVideoUrl().isEmpty()) {
                 return;
             }
@@ -570,6 +608,11 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     exoPlayer = VideoPlayerManager.createPlayer(itemView.getContext());
                     exoPlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
                     playerView.setPlayer(exoPlayer);
+                    
+                    // Enable playback controls
+                    playerView.setUseController(true);
+                    playerView.setControllerShowTimeoutMs(3000); // Hide controls after 3 seconds
+                    playerView.setControllerHideOnTouch(false); // Don't hide on touch
                 }
 
                 MediaSource mediaSource = VideoPlayerManager.buildMediaSource(itemView.getContext(), videoUri);
@@ -607,30 +650,14 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                                 }
                             }
                             
-                            if (isVideoVisible()) {
-                                playVideo();
-                            }
+                            // Start playing immediately when user clicks
+                            playVideo();
                         }
                     }
 
                     @Override
                     public void onPlayerError(@NonNull androidx.media3.common.PlaybackException error) {
                         android.util.Log.e("PostAdapter", "Video error: " + error.getMessage());
-                    }
-                });
-
-                // Click to pause/resume or switch to this video
-                playerView.setOnClickListener(v -> {
-                    if (adapter.getCurrentlyPlayingHolder() == this) {
-                        // This video is currently playing, toggle pause/play
-                        if (exoPlayer != null && exoPlayer.isPlaying()) {
-                            pauseVideo();
-                        } else {
-                            playVideo();
-                        }
-                    } else {
-                        // Switch to this video
-                        adapter.playVideo(this);
                     }
                 });
                 
@@ -700,15 +727,11 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         }
         
         public void checkAndPlayVideo() {
-            if (currentPost != null && currentPost.hasVideo() && playerView != null) {
-                if (isVideoVisible()) {
-                    if (exoPlayer == null) {
-                        // Player not started yet, prepare it (but don't auto-play)
-                        setupPlayer(currentPost);
-                    }
-                    // Don't auto-play here, let the adapter decide which video to play
-                } else {
-                    // Video not visible, pause it
+            // No auto-play anymore - video only plays when user clicks
+            // This method is kept for compatibility but does nothing
+            if (currentPost != null && currentPost.hasVideo()) {
+                if (!isVideoVisible()) {
+                    // Video not visible, pause it if playing
                     if (adapter.getCurrentlyPlayingHolder() == this) {
                         pauseVideo();
                     }

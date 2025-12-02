@@ -26,6 +26,9 @@ import com.example.friendzy.repositories.PostRepository;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
+import androidx.media3.common.MediaItem;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.PlayerView;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,6 +55,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
     private String postId;
     private Post currentPost;
     private Comment replyingToComment;
+    private ExoPlayer exoPlayer;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -154,7 +158,7 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                 });
     }
     
-    private android.widget.VideoView detailVideoView;
+    private androidx.media3.ui.PlayerView detailVideoView;
     
     private void displayPost(Post post) {
         // Get views from included layout
@@ -215,54 +219,32 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
             // Show video
             if (ivPostImage != null) ivPostImage.setVisibility(View.GONE);
             detailVideoView.setVisibility(View.VISIBLE);
-            if (ivPlayButton != null) ivPlayButton.setVisibility(View.VISIBLE);
+            if (ivPlayButton != null) ivPlayButton.setVisibility(View.GONE);
             
-            // Setup video
+            // Setup ExoPlayer
             try {
-                android.net.Uri videoUri = android.net.Uri.parse(post.getVideoUrl());
-                detailVideoView.setVideoURI(videoUri);
-                
-                detailVideoView.setOnPreparedListener(mp -> {
-                    // Auto-play video in detail view
-                    detailVideoView.start();
-                    if (ivPlayButton != null) {
-                        ivPlayButton.setVisibility(View.GONE);
-                    }
-                });
-                
-                detailVideoView.setOnCompletionListener(mp -> {
-                    // Loop video
-                    detailVideoView.seekTo(0);
-                    detailVideoView.start();
-                });
-                
-                detailVideoView.setOnErrorListener((mp, what, extra) -> {
-                    Log.e(TAG, "Video error: what=" + what + ", extra=" + extra);
-                    return true;
-                });
-                
-                // Click to pause/resume
-                detailVideoView.setOnClickListener(v -> {
-                    if (detailVideoView.isPlaying()) {
-                        detailVideoView.pause();
-                        if (ivPlayButton != null) {
-                            ivPlayButton.setVisibility(View.VISIBLE);
-                        }
-                    } else {
-                        detailVideoView.start();
-                        if (ivPlayButton != null) {
-                            ivPlayButton.setVisibility(View.GONE);
-                        }
-                    }
-                });
-                
-                // Play button click
-                if (ivPlayButton != null) {
-                    ivPlayButton.setOnClickListener(v -> {
-                        detailVideoView.start();
-                        ivPlayButton.setVisibility(View.GONE);
-                    });
+                // Release existing player if any
+                if (exoPlayer != null) {
+                    exoPlayer.release();
                 }
+                
+                // Create new player
+                exoPlayer = new ExoPlayer.Builder(this).build();
+                detailVideoView.setPlayer(exoPlayer);
+                
+                // Enable playback controls
+                detailVideoView.setUseController(true);
+                detailVideoView.setControllerShowTimeoutMs(3000); // Hide controls after 3 seconds
+                detailVideoView.setControllerHideOnTouch(false); // Don't hide on touch
+                
+                // Prepare media
+                MediaItem mediaItem = MediaItem.fromUri(post.getVideoUrl());
+                exoPlayer.setMediaItem(mediaItem);
+                exoPlayer.prepare();
+                
+                // Auto-play and loop
+                exoPlayer.setPlayWhenReady(true);
+                exoPlayer.setRepeatMode(ExoPlayer.REPEAT_MODE_ONE);
                 
             } catch (Exception e) {
                 Log.e(TAG, "Error setting up video", e);
@@ -724,8 +706,8 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
     protected void onPause() {
         super.onPause();
         // Pause video when activity is paused
-        if (detailVideoView != null && detailVideoView.isPlaying()) {
-            detailVideoView.pause();
+        if (exoPlayer != null) {
+            exoPlayer.setPlayWhenReady(false);
         }
     }
     
@@ -733,17 +715,18 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
     protected void onResume() {
         super.onResume();
         // Resume video if it was playing
-        if (detailVideoView != null && !detailVideoView.isPlaying() && detailVideoView.getCurrentPosition() > 0) {
-            detailVideoView.start();
+        if (exoPlayer != null) {
+            exoPlayer.setPlayWhenReady(true);
         }
     }
     
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        // Stop video when activity is destroyed
-        if (detailVideoView != null) {
-            detailVideoView.stopPlayback();
+        // Release ExoPlayer when activity is destroyed
+        if (exoPlayer != null) {
+            exoPlayer.release();
+            exoPlayer = null;
         }
     }
     
