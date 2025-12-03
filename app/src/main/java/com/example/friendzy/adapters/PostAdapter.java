@@ -253,9 +253,13 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             // Set username
             tvUsername.setText(post.getUsername());
             
-            // Load avatar with optimization
+            // Load avatar with optimization - fetch latest from user profile
             Log.d(TAG, "Post by " + post.getUsername() + ", avatar URL: " + post.getUserAvatarUrl());
-            ImageLoader.loadAvatar(post.getUserAvatarUrl(), ivAvatar);
+            com.example.friendzy.utils.AvatarCache.loadUserAvatar(
+                post.getUserId(), 
+                post.getUserAvatarUrl(), 
+                ivAvatar
+            );
             
             // Load post media (image or video) - fit to content
             boolean hasImage = post.hasImages() && post.getImageUrls().size() > 0;

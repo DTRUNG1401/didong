@@ -192,13 +192,13 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
             tvUsername.setText(post.getUsername());
         }
         
-        // Load avatar
-        if (ivAvatar != null && post.getUserAvatarUrl() != null && !post.getUserAvatarUrl().isEmpty()) {
-            com.squareup.picasso.Picasso.get()
-                    .load(post.getUserAvatarUrl())
-                    .placeholder(R.drawable.ic_launcher_foreground)
-                    .error(R.drawable.ic_launcher_foreground)
-                    .into(ivAvatar);
+        // Load avatar - fetch latest from user profile
+        if (ivAvatar != null) {
+            com.example.friendzy.utils.AvatarCache.loadUserAvatar(
+                post.getUserId(),
+                post.getUserAvatarUrl(),
+                ivAvatar
+            );
         }
         
         // Load post media (image or video)
