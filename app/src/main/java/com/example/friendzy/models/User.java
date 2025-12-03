@@ -74,13 +74,20 @@ public class User {
     
     // Convert User object to Map for Firestore
     public Map<String, Object> toMap() {
+        android.util.Log.d("LoginActivity", "===== User.toMap() called - START =====");
+        android.util.Log.d("LoginActivity", "===== Stack trace: " + android.util.Log.getStackTraceString(new Throwable()) + " =====");
         Map<String, Object> map = new HashMap<>();
         map.put("userId", userId);
         map.put("email", email);
         map.put("username", username);
         map.put("displayName", displayName);
         map.put("bio", bio != null ? bio : "");
-        map.put("avatarUrl", avatarUrl != null ? avatarUrl : "");
+        
+        // Debug logging for avatarUrl
+        android.util.Log.d("LoginActivity", "===== User.toMap() - avatarUrl field: " + avatarUrl + " =====");
+        String avatarValue = avatarUrl != null ? avatarUrl : "";
+        android.util.Log.d("LoginActivity", "===== User.toMap() - putting into map: " + avatarValue + " =====");
+        map.put("avatarUrl", avatarValue);
         map.put("followerCount", followerCount);
         map.put("followingCount", followingCount);
         map.put("postCount", postCount);

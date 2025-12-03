@@ -37,6 +37,7 @@ public class LoginActivity extends AppCompatActivity {
     private GoogleSignInClient googleSignInClient;
     private Handler handler;
     private Runnable timeoutRunnable;
+    private GoogleSignInAccount currentGoogleAccount; // Lưu Google account để lấy avatar
     private static final int RC_SIGN_IN = 9001;
     
     @Override
@@ -71,6 +72,7 @@ public class LoginActivity extends AppCompatActivity {
         GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                 .requestIdToken("553331203872-jhmm27flb81hgunpbj866265oibp5t4s.apps.googleusercontent.com")
                 .requestEmail()
+                .requestProfile() // Request profile để lấy avatar
                 .build();
         
         googleSignInClient = GoogleSignIn.getClient(this, gso);
@@ -125,8 +127,12 @@ public class LoginActivity extends AppCompatActivity {
     }
     
     private void handleGoogleSignIn() {
-        Intent signInIntent = googleSignInClient.getSignInIntent();
-        startActivityForResult(signInIntent, RC_SIGN_IN);
+        // Sign out khỏi Google trước để luôn hiển thị màn hình chọn tài khoản
+        googleSignInClient.signOut().addOnCompleteListener(this, task -> {
+            // Sau khi sign out, mở màn hình chọn tài khoản Google
+            Intent signInIntent = googleSignInClient.getSignInIntent();
+            startActivityForResult(signInIntent, RC_SIGN_IN);
+        });
     }
     
     @Override
@@ -138,9 +144,18 @@ public class LoginActivity extends AppCompatActivity {
             try {
                 GoogleSignInAccount account = task.getResult(ApiException.class);
                 if (account != null && account.getIdToken() != null) {
+                    currentGoogleAccount = account; // Lưu account để lấy avatar sau
+                    
+                    // Debug logging
+                    android.util.Log.d("LoginActivity", "Google Sign-In successful");
+                    android.util.Log.d("LoginActivity", "Email: " + account.getEmail());
+                    android.util.Log.d("LoginActivity", "Display Name: " + account.getDisplayName());
+                    android.util.Log.d("LoginActivity", "Photo URL: " + (account.getPhotoUrl() != null ? account.getPhotoUrl().toString() : "null"));
+                    
                     firebaseAuthWithGoogle(account.getIdToken());
                 }
             } catch (ApiException e) {
+                android.util.Log.e("LoginActivity", "Google Sign-In failed: " + e.getStatusCode());
                 showError(getString(R.string.error_google_sign_in_failed, e.getMessage()));
             }
         }
@@ -198,10 +213,27 @@ public class LoginActivity extends AppCompatActivity {
                     }
                     
                     if (task.isSuccessful() && task.getResult() != null) {
-                        // User document đã tồn tại - OK
-                        // Không cần làm gì, user đã vào app rồi
+                        // User document đã tồn tại
+                        User existingUser = task.getResult();
+                        
+                        android.util.Log.d("LoginActivity", "User exists. Current avatar: " + existingUser.getAvatarUrl());
+                        android.util.Log.d("LoginActivity", "currentGoogleAccount: " + (currentGoogleAccount != null ? "not null" : "null"));
+                        
+                        // Nếu user chưa có avatar và đăng nhập bằng Google, cập nhật avatar
+                        if ((existingUser.getAvatarUrl() == null || existingUser.getAvatarUrl().isEmpty()) 
+                                && currentGoogleAccount != null) {
+                            android.util.Log.d("LoginActivity", "Updating avatar for existing user");
+                            updateUserAvatarInBackground(userId);
+                        } else {
+                            android.util.Log.d("LoginActivity", "Not updating avatar. Has avatar: " + 
+                                (existingUser.getAvatarUrl() != null && !existingUser.getAvatarUrl().isEmpty()) + 
+                                ", Has Google account: " + (currentGoogleAccount != null));
+                            // Clear currentGoogleAccount nếu không dùng
+                            currentGoogleAccount = null;
+                        }
                     } else {
                         // User document chưa tồn tại, tạo mới
+                        android.util.Log.d("LoginActivity", "User does not exist. Creating new profile");
                         createUserProfileInBackground(userId, email, displayName);
                     }
                 })
@@ -225,6 +257,40 @@ public class LoginActivity extends AppCompatActivity {
     }
     
     /**
+     * Cập nhật avatar cho user đã tồn tại (trong background)
+     */
+    private void updateUserAvatarInBackground(String userId) {
+        // Lấy avatar từ currentGoogleAccount
+        String avatarUrl = null;
+        if (currentGoogleAccount != null && currentGoogleAccount.getPhotoUrl() != null) {
+            avatarUrl = currentGoogleAccount.getPhotoUrl().toString();
+            // Thêm size parameter để lấy ảnh chất lượng cao hơn
+            if (avatarUrl.contains("s96-c")) {
+                avatarUrl = avatarUrl.replace("s96-c", "s400-c");
+            }
+        }
+        
+        if (avatarUrl != null) {
+            android.util.Log.d("LoginActivity", "Updating avatar URL: " + avatarUrl);
+            String finalAvatarUrl = avatarUrl;
+            
+            // Cập nhật avatar trong Firestore
+            userRepository.updateUserAvatar(userId, finalAvatarUrl)
+                    .addOnCompleteListener(updateTask -> {
+                        if (updateTask.isSuccessful()) {
+                            android.util.Log.d("LoginActivity", "Avatar updated successfully");
+                            currentGoogleAccount = null; // Clear sau khi dùng xong
+                        } else {
+                            android.util.Log.e("LoginActivity", "Failed to update avatar");
+                        }
+                    });
+        } else {
+            android.util.Log.d("LoginActivity", "No avatar URL to update");
+            currentGoogleAccount = null;
+        }
+    }
+    
+    /**
      * Tạo user document mới trong Firestore (trong background)
      */
     private void createUserProfileInBackground(String userId, String email, String displayName) {
@@ -239,12 +305,40 @@ public class LoginActivity extends AppCompatActivity {
         }
         
         User newUser = new User(userId, email != null ? email : "", username, displayName);
+        
+        // Ưu tiên lấy avatar từ currentGoogleAccount (đã lưu trước khi sign out)
+        String avatarUrl = null;
+        if (currentGoogleAccount != null && currentGoogleAccount.getPhotoUrl() != null) {
+            avatarUrl = currentGoogleAccount.getPhotoUrl().toString();
+        } 
+        // Fallback: Lấy từ Firebase Auth
+        else if (authRepository.getCurrentUser() != null && authRepository.getCurrentUser().getPhotoUrl() != null) {
+            avatarUrl = authRepository.getCurrentUser().getPhotoUrl().toString();
+        }
+        
+        // Nếu có avatar, thêm size parameter để lấy ảnh chất lượng cao hơn
+        if (avatarUrl != null) {
+            if (avatarUrl.contains("s96-c")) {
+                avatarUrl = avatarUrl.replace("s96-c", "s400-c");
+            }
+            newUser.setAvatarUrl(avatarUrl);
+            android.util.Log.d("LoginActivity", "Avatar URL set: " + avatarUrl);
+        } else {
+            android.util.Log.d("LoginActivity", "No avatar URL found");
+        }
+        
+        // Debug: Check avatar before saving
+        android.util.Log.d("LoginActivity", "Before createUser - avatarUrl in User object: " + newUser.getAvatarUrl());
+        
         userRepository.createUser(newUser)
                 .addOnCompleteListener(createTask -> {
                     if (createTask.isSuccessful()) {
                         // Profile created successfully - OK
+                        android.util.Log.d("LoginActivity", "User profile created successfully");
+                        currentGoogleAccount = null; // Clear sau khi dùng xong
                     } else {
                         // Profile creation failed → sign out và quay lại login
+                        android.util.Log.e("LoginActivity", "Failed to create user profile");
                         authRepository.signOut();
                         runOnUiThread(() -> {
                             showError(getString(R.string.error_create_profile_failed));
@@ -253,6 +347,7 @@ public class LoginActivity extends AppCompatActivity {
                 })
                 .addOnFailureListener(e -> {
                     // Profile creation failed → sign out và quay lại login
+                    android.util.Log.e("LoginActivity", "Error creating user profile: " + e.getMessage());
                     authRepository.signOut();
                     runOnUiThread(() -> {
                         showError("Failed to create profile. Please try again.");

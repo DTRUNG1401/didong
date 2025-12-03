@@ -98,51 +98,21 @@ public class MainActivity extends AppCompatActivity {
         String email = authRepository.getCurrentUser().getEmail();
         String displayName = authRepository.getCurrentUser().getDisplayName();
         
-        // Kiểm tra user document có tồn tại không
+        // Kiểm tra user document có tồn tại không (chỉ log, không tạo mới)
+        // LoginActivity đã xử lý việc tạo user document với avatar từ Google
         userRepository.getUser(userId)
                 .addOnCompleteListener(task -> {
                     if (task.isSuccessful() && task.getResult() != null) {
                         // User document đã tồn tại - OK
                         Log.d(TAG, "User document exists: " + userId);
                     } else {
-                        // User document chưa tồn tại, tạo mới
-                        Log.w(TAG, "User document does not exist, creating: " + userId);
-                        createUserProfileInBackground(userId, email, displayName);
+                        // User document chưa tồn tại - có thể do LoginActivity chưa tạo xong
+                        Log.w(TAG, "User document does not exist yet: " + userId);
+                        // KHÔNG tạo mới ở đây để tránh ghi đè avatar từ LoginActivity
                     }
                 })
                 .addOnFailureListener(e -> {
                     Log.e(TAG, "Error checking user document: " + userId, e);
-                    // Không sign out ở đây vì có thể là lỗi tạm thời
-                    // User vẫn có thể sử dụng app, chỉ là profile chưa được tạo
-                });
-    }
-    
-    /**
-     * Tạo user document mới trong Firestore (trong background)
-     */
-    private void createUserProfileInBackground(String userId, String email, String displayName) {
-        // Tạo username từ email (lấy phần trước @)
-        String username = email != null && email.contains("@") 
-                ? email.substring(0, email.indexOf("@")) 
-                : "user_" + userId.substring(0, 8);
-        
-        // Nếu displayName null, dùng username
-        if (displayName == null || displayName.isEmpty()) {
-            displayName = username;
-        }
-        
-        User newUser = new User(userId, email != null ? email : "", username, displayName);
-        userRepository.createUser(newUser)
-                .addOnCompleteListener(createTask -> {
-                    if (createTask.isSuccessful()) {
-                        Log.d(TAG, "User document created successfully: " + userId);
-                    } else {
-                        Log.e(TAG, "Failed to create user document: " + userId, createTask.getException());
-                        // Không sign out ở đây, để user vẫn có thể sử dụng app
-                    }
-                })
-                .addOnFailureListener(e -> {
-                    Log.e(TAG, "Error creating user document: " + userId, e);
                 });
     }
     

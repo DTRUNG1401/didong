@@ -79,15 +79,20 @@ public class UserRepository {
      * Tạo user mới trong Firestore
      */
     public Task<Void> createUser(User user) {
+        // Tạo map trực tiếp một lần duy nhất
+        Map<String, Object> userData = user.toMap();
+        String avatarUrl = (String) userData.get("avatarUrl");
+        Log.d(TAG, "Creating user with avatarUrl: " + avatarUrl);
+        
+        // Dùng set với Map thay vì User object để tránh Firestore serialize lại
         return firestore.collection(COLLECTION_USERS)
                 .document(user.getUserId())
-                .set(user.toMap())
+                .set(userData, com.google.firebase.firestore.SetOptions.merge())
                 .addOnSuccessListener(aVoid -> {
-                    Log.d(TAG, "User created successfully: " + user.getUserId());
+                    Log.d(TAG, "User created successfully with avatarUrl: " + avatarUrl);
                 })
                 .addOnFailureListener(e -> {
                     Log.e(TAG, "Error creating user: " + user.getUserId(), e);
-                    // Log chi tiết lỗi để debug
                     if (e.getMessage() != null) {
                         Log.e(TAG, "Error message: " + e.getMessage());
                     }
@@ -118,6 +123,15 @@ public class UserRepository {
         updates.put("username", username);
         updates.put("displayName", displayName);
         updates.put("bio", bio != null ? bio : "");
+        return updateUser(userId, updates);
+    }
+    
+    /**
+     * Cập nhật avatar URL (dùng cho Google Sign-In avatar)
+     */
+    public Task<Void> updateUserAvatar(String userId, String avatarUrl) {
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("avatarUrl", avatarUrl);
         return updateUser(userId, updates);
     }
     
