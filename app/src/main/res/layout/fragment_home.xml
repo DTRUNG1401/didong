@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background_light"
+    android:background="#FAFAFA"
     tools:context=".ui.home.HomeFragment">
 
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -21,8 +21,10 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
+            android:paddingTop="4dp"
             android:paddingBottom="8dp"
             android:nestedScrollingEnabled="true"
+            android:overScrollMode="never"
             tools:listitem="@layout/item_post" />
 
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
@@ -45,7 +47,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:gravity="center"
-        android:padding="32dp"
+        android:padding="48dp"
         android:visibility="gone"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -57,11 +59,12 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="No posts yet"
-            android:textSize="18sp"
+            android:textSize="20sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"
             android:gravity="center"
-            android:layout_marginBottom="8dp" />
+            android:fontFamily="sans-serif-medium"
+            android:layout_marginBottom="12dp" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -69,7 +72,8 @@
             android:text="Start following people to see their posts"
             android:textSize="14sp"
             android:textColor="@color/text_secondary"
-            android:gravity="center" />
+            android:gravity="center"
+            android:lineSpacingExtra="2dp" />
 
     </LinearLayout>
 

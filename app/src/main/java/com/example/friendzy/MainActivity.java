@@ -6,7 +6,7 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.LinearLayout;
+import android.widget.ImageButton;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
@@ -32,7 +32,7 @@ public class MainActivity extends AppCompatActivity {
     private UserRepository userRepository;
     private BottomNavigationView bottomNavigation;
     private Fragment currentFragment;
-    private LinearLayout searchContainer;
+    private ImageButton searchContainer;
     private View logoView;
     private com.example.friendzy.repositories.MessageRepository messageRepository;
     private com.google.firebase.firestore.ListenerRegistration unreadMessagesListener;
