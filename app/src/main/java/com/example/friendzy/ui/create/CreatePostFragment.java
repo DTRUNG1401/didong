@@ -74,9 +74,10 @@ public class CreatePostFragment extends Fragment {
     // Views
     private MaterialCardView mediaCardView;
     private MaterialCardView addMediaCardView;
-    private ImageView imagePreview;
-    private ImageView videoPlayIcon;
-    private View removeMediaButton;
+    private androidx.recyclerview.widget.RecyclerView mediaRecyclerView;
+    private MaterialButton selectPhotosButton;
+    private MaterialButton selectVideosButton;
+    private com.google.android.material.floatingactionbutton.FloatingActionButton closeButton;
     private MaterialCardView captionCardView;
     private TextInputEditText captionEditText;
     private MaterialButton postButton;
@@ -91,6 +92,7 @@ public class CreatePostFragment extends Fragment {
     private File compressedImageFile;
     private File compressedVideoFile;
     private String currentMediaPath;
+    private com.example.friendzy.adapters.MediaPreviewAdapter mediaAdapter;
     
     // Repositories
     private AuthRepository authRepository;
@@ -117,9 +119,10 @@ public class CreatePostFragment extends Fragment {
     private void initViews(View view) {
         mediaCardView = view.findViewById(R.id.mediaCardView);
         addMediaCardView = view.findViewById(R.id.addMediaCardView);
-        imagePreview = view.findViewById(R.id.imagePreview);
-        videoPlayIcon = view.findViewById(R.id.videoPlayIcon);
-        removeMediaButton = view.findViewById(R.id.removeMediaButton);
+        mediaRecyclerView = view.findViewById(R.id.mediaRecyclerView);
+        selectPhotosButton = view.findViewById(R.id.selectPhotosButton);
+        selectVideosButton = view.findViewById(R.id.selectVideosButton);
+        closeButton = view.findViewById(R.id.closeButton);
         captionCardView = view.findViewById(R.id.captionCardView);
         captionEditText = view.findViewById(R.id.captionEditText);
         postButton = view.findViewById(R.id.postButton);
@@ -127,6 +130,27 @@ public class CreatePostFragment extends Fragment {
         progressBar = view.findViewById(R.id.progressBar);
         progressText = view.findViewById(R.id.progressText);
         progressPercent = view.findViewById(R.id.progressPercent);
+        
+        // Setup RecyclerView
+        setupMediaRecyclerView();
+    }
+    
+    private void setupMediaRecyclerView() {
+        mediaAdapter = new com.example.friendzy.adapters.MediaPreviewAdapter(position -> {
+            // Remove media item
+            mediaAdapter.removeMediaItem(position);
+            if (mediaAdapter.getMediaItems().isEmpty()) {
+                mediaCardView.setVisibility(View.GONE);
+                addMediaCardView.setVisibility(View.VISIBLE);
+                selectedMediaUri = null;
+            }
+            updatePostButtonState();
+        });
+        
+        mediaRecyclerView.setAdapter(mediaAdapter);
+        mediaRecyclerView.setLayoutManager(
+            new androidx.recyclerview.widget.GridLayoutManager(requireContext(), 3)
+        );
     }
     
     private void initRepositories() {
@@ -154,9 +178,9 @@ public class CreatePostFragment extends Fragment {
     }
     
     private void setupToolbar(View view) {
-        androidx.appcompat.widget.Toolbar toolbar = view.findViewById(R.id.toolbar);
-        if (toolbar != null) {
-            toolbar.setNavigationOnClickListener(v -> {
+        // Close button instead of toolbar
+        if (closeButton != null) {
+            closeButton.setOnClickListener(v -> {
                 saveDraft();
                 if (getActivity() != null) {
                     getActivity().onBackPressed();
@@ -166,13 +190,18 @@ public class CreatePostFragment extends Fragment {
     }
     
     private void setupClickListeners() {
-        // Add media button
-        addMediaCardView.setOnClickListener(v -> showMediaSelectionDialog());
-        
-        // Remove media button
-        if (removeMediaButton != null) {
-            removeMediaButton.setOnClickListener(v -> removeMedia());
+        // Select photos button
+        if (selectPhotosButton != null) {
+            selectPhotosButton.setOnClickListener(v -> requestStoragePermissionAndPickImage());
         }
+        
+        // Select videos button
+        if (selectVideosButton != null) {
+            selectVideosButton.setOnClickListener(v -> requestStoragePermissionAndPickVideo());
+        }
+        
+        // Add media card (fallback)
+        addMediaCardView.setOnClickListener(v -> showMediaSelectionDialog());
         
         // Post button
         postButton.setOnClickListener(v -> createPost());
@@ -463,14 +492,13 @@ public class CreatePostFragment extends Fragment {
     
     private void showImagePreview() {
         mediaCardView.setVisibility(View.VISIBLE);
-        addMediaCardView.setVisibility(View.GONE);
-        videoPlayIcon.setVisibility(View.GONE);
+        // Keep add media card visible for adding more
+        addMediaCardView.setVisibility(View.VISIBLE);
         
-        Picasso.get()
-                .load(selectedMediaUri)
-                .placeholder(R.drawable.ic_launcher_background)
-                .error(R.drawable.ic_launcher_background)
-                .into(imagePreview);
+        // Add media to adapter
+        com.example.friendzy.adapters.MediaPreviewAdapter.MediaItem item = 
+            new com.example.friendzy.adapters.MediaPreviewAdapter.MediaItem(selectedMediaUri, false);
+        mediaAdapter.addMediaItem(item);
     }
     
     private void compressAndShowVideo() {
@@ -569,30 +597,13 @@ public class CreatePostFragment extends Fragment {
     
     private void showVideoPreview() {
         mediaCardView.setVisibility(View.VISIBLE);
-        addMediaCardView.setVisibility(View.GONE);
-        videoPlayIcon.setVisibility(View.VISIBLE);
+        // Keep add media card visible for adding more
+        addMediaCardView.setVisibility(View.VISIBLE);
         
-        // Get video thumbnail - use compressed video if available
-        Uri videoUri = compressedVideoFile != null && compressedVideoFile.exists() 
-                ? Uri.fromFile(compressedVideoFile) 
-                : selectedMediaUri;
-        
-        android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
-        try {
-            retriever.setDataSource(requireContext(), videoUri);
-            Bitmap bitmap = retriever.getFrameAtTime();
-            if (bitmap != null) {
-                imagePreview.setImageBitmap(bitmap);
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error getting video thumbnail", e);
-        } finally {
-            try {
-                retriever.release();
-            } catch (Exception e) {
-                Log.e(TAG, "Error releasing retriever", e);
-            }
-        }
+        // Add video to adapter
+        com.example.friendzy.adapters.MediaPreviewAdapter.MediaItem item = 
+            new com.example.friendzy.adapters.MediaPreviewAdapter.MediaItem(selectedMediaUri, true);
+        mediaAdapter.addMediaItem(item);
     }
     
     private void removeMedia() {
@@ -604,7 +615,6 @@ public class CreatePostFragment extends Fragment {
         
         mediaCardView.setVisibility(View.GONE);
         addMediaCardView.setVisibility(View.VISIBLE);
-        videoPlayIcon.setVisibility(View.GONE);
         
         updatePostButtonState();
     }
@@ -631,7 +641,7 @@ public class CreatePostFragment extends Fragment {
     private void updatePostButtonState() {
         String caption = captionEditText.getText().toString().trim();
         boolean hasText = !caption.isEmpty();
-        boolean hasMedia = selectedMediaUri != null;
+        boolean hasMedia = mediaAdapter != null && !mediaAdapter.getMediaItems().isEmpty();
         // Enable button if user has text OR media (or both)
         postButton.setEnabled(hasText || hasMedia);
     }

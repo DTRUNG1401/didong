@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="4dp"
+    app:cardCornerRadius="12dp"
+    app:cardElevation="2dp">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <!-- Media Preview -->
+        <ImageView
+            android:id="@+id/mediaPreview"
+            android:layout_width="match_parent"
+            android:layout_height="120dp"
+            android:scaleType="centerCrop"
+            android:contentDescription="Media preview"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent" />
+
+        <!-- Video Play Icon -->
+        <ImageView
+            android:id="@+id/videoPlayIcon"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:src="@android:drawable/ic_media_play"
+            android:background="@drawable/circle_background"
+            android:padding="6dp"
+            android:visibility="gone"
+            android:contentDescription="Video"
+            app:layout_constraintTop_toTopOf="@id/mediaPreview"
+            app:layout_constraintBottom_toBottomOf="@id/mediaPreview"
+            app:layout_constraintStart_toStartOf="@id/mediaPreview"
+            app:layout_constraintEnd_toEndOf="@id/mediaPreview" />
+
+        <!-- Remove Button -->
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/removeButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_margin="4dp"
+            android:src="@android:drawable/ic_menu_close_clear_cancel"
+            app:fabSize="mini"
+            app:tint="@android:color/white"
+            app:backgroundTint="@color/error"
+            app:layout_constraintTop_toTopOf="@id/mediaPreview"
+            app:layout_constraintEnd_toEndOf="@id/mediaPreview" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</com.google.android.material.card.MaterialCardView>
