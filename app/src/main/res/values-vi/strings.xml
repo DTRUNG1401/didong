@@ -172,6 +172,16 @@
     <string name="language_current">Hiện tại: %1$s</string>
     <string name="language_changed">Ngôn ngữ đã được thay đổi. Vui lòng khởi động lại ứng dụng.</string>
     
+    <!-- Theme Selection -->
+    <string name="theme_selection_title">Chọn giao diện</string>
+    <string name="theme_system">Theo hệ thống</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối</string>
+    <string name="theme_current">Hiện tại: %1$s</string>
+    <string name="theme_changed">Đã thay đổi giao diện thành công</string>
+    <string name="settings_theme">Giao diện</string>
+    <string name="settings_theme_desc">Thay đổi giao diện ứng dụng</string>
+    
     <!-- Additional Messages -->
     <string name="change_password_coming_soon">Tính năng đổi mật khẩu sắp ra mắt</string>
     <string name="about_app_message">Phiên bản 1.0.0\n\nỨng dụng mạng xã hội để kết nối với bạn bè.</string>

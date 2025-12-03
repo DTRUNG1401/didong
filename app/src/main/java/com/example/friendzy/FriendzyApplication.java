@@ -12,6 +12,9 @@ public class FriendzyApplication extends Application {
     public void onCreate() {
         super.onCreate();
         
+        // Apply saved theme
+        com.example.friendzy.utils.ThemeHelper.applySavedTheme(this);
+        
         // Initialize Picasso with optimized configuration
         PicassoConfig.init(this);
     }

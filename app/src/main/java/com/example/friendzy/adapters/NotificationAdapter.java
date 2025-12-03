@@ -121,7 +121,7 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
             } else {
                 unreadIndicator.setVisibility(View.GONE);
                 itemView.setBackgroundColor(itemView.getContext().getResources()
-                        .getColor(android.R.color.white, null));
+                        .getColor(R.color.background, null));
             }
             
             // Set click listener

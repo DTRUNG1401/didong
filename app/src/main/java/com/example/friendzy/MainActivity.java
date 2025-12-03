@@ -44,6 +44,9 @@ public class MainActivity extends AppCompatActivity {
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Apply saved theme before setContentView
+        com.example.friendzy.utils.ThemeHelper.applySavedTheme(this);
+        
         super.onCreate(savedInstanceState);
         
         // Check authentication state

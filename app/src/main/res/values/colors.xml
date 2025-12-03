@@ -16,8 +16,10 @@
     
     <!-- Background Colors -->
     <color name="background">#FAFAFA</color>
-    <color name="background_light">#FAFAFA</color>
+    <color name="background_light">#FFFFFF</color>
     <color name="background_dark">#121212</color>
+    <color name="card_background">#FFFFFF</color>
+    <color name="surface">#FFFFFF</color>
     
     <!-- Text Colors -->
     <color name="text_primary">#212121</color>

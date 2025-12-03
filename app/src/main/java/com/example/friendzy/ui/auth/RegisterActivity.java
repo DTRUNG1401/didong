@@ -43,6 +43,9 @@ public class RegisterActivity extends AppCompatActivity {
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Apply saved theme before setContentView
+        com.example.friendzy.utils.ThemeHelper.applySavedTheme(this);
+        
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_register);
         

@@ -71,6 +71,10 @@
             android:exported="false"
             android:theme="@style/Theme.Friendzy" />
         <activity
+            android:name=".ui.settings.ThemeSelectionActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Friendzy" />
+        <activity
             android:name=".ui.comments.CommentsActivity"
             android:exported="false"
             android:theme="@style/Theme.Friendzy" />

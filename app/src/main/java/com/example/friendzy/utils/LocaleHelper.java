@@ -10,7 +10,7 @@ import java.util.Locale;
 public class LocaleHelper {
     private static final String PREFS_NAME = "app_prefs";
     private static final String KEY_LANGUAGE = "language";
-    private static final String DEFAULT_LANGUAGE = "en";
+    private static final String DEFAULT_LANGUAGE = "vi";
     
     /**
      * Lấy ngôn ngữ đã lưu

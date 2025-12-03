@@ -171,6 +171,16 @@
     <string name="language_current">Current: %1$s</string>
     <string name="language_changed">Language changed. Please restart the app.</string>
     
+    <!-- Theme Selection -->
+    <string name="theme_selection_title">Select Theme</string>
+    <string name="theme_system">System Default</string>
+    <string name="theme_light">Light Mode</string>
+    <string name="theme_dark">Dark Mode</string>
+    <string name="theme_current">Current: %1$s</string>
+    <string name="theme_changed">Theme changed successfully</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_desc">Change app appearance</string>
+    
     <!-- Additional Messages -->
     <string name="change_password_coming_soon">Change password feature coming soon</string>
     <string name="about_app_message">Version 1.0.0\n\nA social media app for connecting with friends.</string>

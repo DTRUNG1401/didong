@@ -75,6 +75,7 @@ public class SettingsActivity extends AppCompatActivity {
         items.add(new SettingsItem(SettingsItem.TYPE_ITEM, getString(R.string.settings_edit_profile), getString(R.string.settings_edit_profile_desc), SettingsItem.ACTION_EDIT_PROFILE));
         items.add(new SettingsItem(SettingsItem.TYPE_ITEM, getString(R.string.settings_change_password), getString(R.string.settings_change_password_desc), SettingsItem.ACTION_CHANGE_PASSWORD));
         items.add(new SettingsItem(SettingsItem.TYPE_ITEM, getString(R.string.settings_language), getString(R.string.settings_language_desc), SettingsItem.ACTION_LANGUAGE));
+        items.add(new SettingsItem(SettingsItem.TYPE_ITEM, getString(R.string.settings_theme), getString(R.string.settings_theme_desc), SettingsItem.ACTION_THEME));
         
         // Privacy Section
         items.add(new SettingsItem(SettingsItem.TYPE_HEADER, getString(R.string.settings_privacy), null, null));
@@ -111,6 +112,10 @@ public class SettingsActivity extends AppCompatActivity {
                 
             case SettingsItem.ACTION_LANGUAGE:
                 openLanguageSelection();
+                break;
+                
+            case SettingsItem.ACTION_THEME:
+                openThemeSelection();
                 break;
                 
             case SettingsItem.ACTION_PRIVACY:
@@ -155,6 +160,11 @@ public class SettingsActivity extends AppCompatActivity {
     
     private void openLanguageSelection() {
         Intent intent = new Intent(this, LanguageSelectionActivity.class);
+        startActivity(intent);
+    }
+    
+    private void openThemeSelection() {
+        Intent intent = new Intent(this, ThemeSelectionActivity.class);
         startActivity(intent);
     }
     
