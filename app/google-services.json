@@ -13,7 +13,20 @@
           "package_name": "com.example.friendzy"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "553331203872-hmki98h500nsjecs3hq07v26up99kek7.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.friendzy",
+            "certificate_hash": "a81e203cecb9d5d33ed741e6479fca645b833c1d"
+          }
+        },
+        {
+          "client_id": "553331203872-jhmm27flb81hgunpbj866265oibp5t4s.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCVyezywLDtoHvPFL0E9INJptwC6RWYMo4"
@@ -21,7 +34,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "553331203872-jhmm27flb81hgunpbj866265oibp5t4s.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

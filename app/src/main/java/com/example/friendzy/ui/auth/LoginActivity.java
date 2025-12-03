@@ -67,12 +67,9 @@ public class LoginActivity extends AppCompatActivity {
     }
     
     private void setupGoogleSignIn() {
-        // Configure Google Sign-In
-        // NOTE: You need to get your Web Client ID from Firebase Console
-        // Go to Firebase Console > Authentication > Sign-in method > Google > Web client ID
-        // Replace "YOUR_WEB_CLIENT_ID" with your actual Web Client ID
+        // Configure Google Sign-In with Web Client ID from Firebase
         GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                .requestIdToken("YOUR_WEB_CLIENT_ID") // TODO: Replace with your Web Client ID from Firebase
+                .requestIdToken("553331203872-jhmm27flb81hgunpbj866265oibp5t4s.apps.googleusercontent.com")
                 .requestEmail()
                 .build();
         
