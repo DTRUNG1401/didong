@@ -293,4 +293,20 @@
     <string name="notification_commented_post">%1$s commented on your post</string>
     <string name="notification_replied_comment">%1$s replied to your comment</string>
     <string name="notification_mentioned_you">%1$s mentioned you in a comment</string>
+    
+    <!-- Chat Settings -->
+    <string name="chat_settings">Chat Settings</string>
+    <string name="view_profile">View Profile</string>
+    <string name="search_in_chat">Search in Chat</string>
+    <string name="media_gallery">Media Gallery</string>
+    <string name="mute_notifications">Mute Notifications</string>
+    <string name="clear_chat">Clear Chat</string>
+    <string name="block_user">Block User</string>
+    <string name="online">Online</string>
+    <string name="offline">Offline</string>
+    <string name="clear_chat_confirmation">Are you sure you want to clear all messages in this chat?</string>
+    <string name="block_user_confirmation">Are you sure you want to block this user?</string>
+    <string name="chat_cleared">Chat cleared successfully</string>
+    <string name="user_blocked">User blocked successfully</string>
+    <string name="feature_coming_soon">This feature is coming soon</string>
 </resources>

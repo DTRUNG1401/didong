@@ -295,4 +295,20 @@
     <string name="notification_commented_post">%1$s đã bình luận về bài viết của bạn</string>
     <string name="notification_replied_comment">%1$s đã trả lời bình luận của bạn</string>
     <string name="notification_mentioned_you">%1$s đã nhắc đến bạn trong bình luận</string>
+    
+    <!-- Chat Settings -->
+    <string name="chat_settings">Cài đặt Chat</string>
+    <string name="view_profile">Xem hồ sơ</string>
+    <string name="search_in_chat">Tìm kiếm trong Chat</string>
+    <string name="media_gallery">Thư viện Media</string>
+    <string name="mute_notifications">Tắt thông báo</string>
+    <string name="clear_chat">Xóa cuộc trò chuyện</string>
+    <string name="block_user">Chặn người dùng</string>
+    <string name="online">Trực tuyến</string>
+    <string name="offline">Ngoại tuyến</string>
+    <string name="clear_chat_confirmation">Bạn có chắc chắn muốn xóa tất cả tin nhắn trong cuộc trò chuyện này?</string>
+    <string name="block_user_confirmation">Bạn có chắc chắn muốn chặn người dùng này?</string>
+    <string name="chat_cleared">Đã xóa cuộc trò chuyện thành công</string>
+    <string name="user_blocked">Đã chặn người dùng thành công</string>
+    <string name="feature_coming_soon">Tính năng này sẽ sớm ra mắt</string>
 </resources>

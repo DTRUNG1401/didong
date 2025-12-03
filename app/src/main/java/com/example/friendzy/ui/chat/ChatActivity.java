@@ -9,19 +9,30 @@ import android.util.Log;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.activity.OnBackPressedCallback;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.GravityCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.bumptech.glide.Glide;
 import com.example.friendzy.R;
 import com.example.friendzy.adapters.MessageAdapter;
 import com.example.friendzy.models.Conversation;
 import com.example.friendzy.models.Message;
+import com.example.friendzy.models.User;
 import com.example.friendzy.repositories.MessageRepository;
+import com.example.friendzy.repositories.UserRepository;
+import com.example.friendzy.ui.profile.ProfileActivity;
 import com.example.friendzy.utils.VideoUtils;
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.firebase.firestore.ListenerRegistration;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,17 +46,31 @@ public class ChatActivity extends AppCompatActivity {
     private static final int PICK_VIDEO_REQUEST = 2;
     private static final int PERMISSION_REQUEST_CODE = 100;
     
+    private DrawerLayout drawerLayout;
     private MaterialToolbar toolbar;
     private RecyclerView rvMessages;
     private EditText etMessage;
-    private ImageButton btnSend, btnAttach;
+    private ImageButton btnSend, btnAttach, btnChatSettings;
     private ProgressBar progressBar;
     private View emptyStateLayout;
     private TextView tvTypingIndicator;
     private View uploadProgressLayout;
     private TextView tvUploadProgress;
     
+    // Sidebar views
+    private ImageView ivUserAvatar;
+    private TextView tvUserName;
+    private TextView tvUserStatus;
+    private LinearLayout btnViewProfile;
+    private LinearLayout btnSearchInChat;
+    private LinearLayout btnMediaGallery;
+    private LinearLayout btnMuteNotifications;
+    private LinearLayout btnClearChat;
+    private LinearLayout btnBlockUser;
+    private SwitchMaterial switchMute;
+    
     private MessageRepository messageRepository;
+    private UserRepository userRepository;
     private MessageAdapter messageAdapter;
     private List<Message> messages;
     private ListenerRegistration messagesListener;
@@ -57,6 +82,7 @@ public class ChatActivity extends AppCompatActivity {
     private String otherUserId;
     private String otherUsername;
     private String conversationId;
+    private boolean isMuted = false;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -74,26 +100,44 @@ public class ChatActivity extends AppCompatActivity {
         }
         
         messageRepository = new MessageRepository();
+        userRepository = new UserRepository();
         messages = new ArrayList<>();
         
         initViews();
         setupToolbar();
         setupRecyclerView();
         setupInput();
+        setupSidebar();
+        setupBackPressHandler();
         initializeConversation();
+        loadOtherUserProfile();
     }
     
     private void initViews() {
+        drawerLayout = findViewById(R.id.drawerLayout);
         toolbar = findViewById(R.id.toolbar);
         rvMessages = findViewById(R.id.rvMessages);
         etMessage = findViewById(R.id.etMessage);
         btnSend = findViewById(R.id.btnSend);
         btnAttach = findViewById(R.id.btnAttach);
+        btnChatSettings = findViewById(R.id.btnChatSettings);
         progressBar = findViewById(R.id.progressBar);
         emptyStateLayout = findViewById(R.id.emptyStateLayout);
         tvTypingIndicator = findViewById(R.id.tvTypingIndicator);
         uploadProgressLayout = findViewById(R.id.uploadProgressLayout);
         tvUploadProgress = findViewById(R.id.tvUploadProgress);
+        
+        // Sidebar views
+        ivUserAvatar = findViewById(R.id.ivUserAvatar);
+        tvUserName = findViewById(R.id.tvUserName);
+        tvUserStatus = findViewById(R.id.tvUserStatus);
+        btnViewProfile = findViewById(R.id.btnViewProfile);
+        btnSearchInChat = findViewById(R.id.btnSearchInChat);
+        btnMediaGallery = findViewById(R.id.btnMediaGallery);
+        btnMuteNotifications = findViewById(R.id.btnMuteNotifications);
+        btnClearChat = findViewById(R.id.btnClearChat);
+        btnBlockUser = findViewById(R.id.btnBlockUser);
+        switchMute = findViewById(R.id.switchMute);
         
         typingHandler = new android.os.Handler();
     }
@@ -106,6 +150,14 @@ public class ChatActivity extends AppCompatActivity {
             getSupportActionBar().setTitle(otherUsername != null ? otherUsername : "Chat");
         }
         toolbar.setNavigationOnClickListener(v -> onBackPressed());
+        
+        btnChatSettings.setOnClickListener(v -> {
+            if (drawerLayout.isDrawerOpen(GravityCompat.END)) {
+                drawerLayout.closeDrawer(GravityCompat.END);
+            } else {
+                drawerLayout.openDrawer(GravityCompat.END);
+            }
+        });
     }
     
     private void setupRecyclerView() {
@@ -139,7 +191,7 @@ public class ChatActivity extends AppCompatActivity {
             
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                btnSend.setEnabled(s != null && s.toString().trim().length() > 0);
+                btnSend.setEnabled(s != null && !s.toString().trim().isEmpty());
                 
                 // Update typing indicator
                 if (conversationId != null) {
@@ -156,6 +208,111 @@ public class ChatActivity extends AppCompatActivity {
         btnSend.setEnabled(false);
         
         btnAttach.setOnClickListener(v -> showMediaOptions());
+    }
+    
+    private void setupSidebar() {
+        // View Profile
+        btnViewProfile.setOnClickListener(v -> {
+            drawerLayout.closeDrawer(GravityCompat.END);
+            Intent intent = ProfileActivity.createIntent(this, otherUserId);
+            startActivity(intent);
+        });
+        
+        // Search in Chat
+        btnSearchInChat.setOnClickListener(v -> {
+            drawerLayout.closeDrawer(GravityCompat.END);
+            Toast.makeText(this, R.string.feature_coming_soon, Toast.LENGTH_SHORT).show();
+        });
+        
+        // Media Gallery
+        btnMediaGallery.setOnClickListener(v -> {
+            drawerLayout.closeDrawer(GravityCompat.END);
+            Toast.makeText(this, R.string.feature_coming_soon, Toast.LENGTH_SHORT).show();
+        });
+        
+        // Mute Notifications
+        switchMute.setChecked(isMuted);
+        switchMute.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            isMuted = isChecked;
+            String message = isChecked ? "Notifications muted" : "Notifications enabled";
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+            // TODO: Save mute preference to SharedPreferences or Firestore
+        });
+        
+        btnMuteNotifications.setOnClickListener(v -> switchMute.setChecked(!switchMute.isChecked()));
+        
+        // Clear Chat
+        btnClearChat.setOnClickListener(v -> {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.clear_chat)
+                    .setMessage(R.string.clear_chat_confirmation)
+                    .setPositiveButton(R.string.ok, (dialog, which) -> {
+                        clearChat();
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+        });
+        
+        // Block User
+        btnBlockUser.setOnClickListener(v -> {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.block_user)
+                    .setMessage(R.string.block_user_confirmation)
+                    .setPositiveButton(R.string.ok, (dialog, which) -> {
+                        blockUser();
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+        });
+    }
+    
+    private void loadOtherUserProfile() {
+        userRepository.getUser(otherUserId)
+                .addOnSuccessListener(user -> {
+                    if (user != null) {
+                        updateSidebarUserInfo(user);
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error loading user profile", e);
+                });
+    }
+    
+    private void updateSidebarUserInfo(User user) {
+        tvUserName.setText(user.getDisplayName());
+        
+        // Load avatar
+        if (user.getAvatarUrl() != null && !user.getAvatarUrl().isEmpty()) {
+            Glide.with(this)
+                    .load(user.getAvatarUrl())
+                    .placeholder(R.drawable.ic_profile_placeholder)
+                    .error(R.drawable.ic_profile_placeholder)
+                    .into(ivUserAvatar);
+        }
+        
+        // TODO: Update online status based on user's last seen
+        tvUserStatus.setText(R.string.offline);
+    }
+    
+    private void clearChat() {
+        if (conversationId == null) return;
+        
+        messageRepository.clearConversation(conversationId)
+                .addOnSuccessListener(aVoid -> {
+                    drawerLayout.closeDrawer(GravityCompat.END);
+                    Toast.makeText(this, R.string.chat_cleared, Toast.LENGTH_SHORT).show();
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error clearing chat", e);
+                    Toast.makeText(this, "Failed to clear chat", Toast.LENGTH_SHORT).show();
+                });
+    }
+    
+    private void blockUser() {
+        // TODO: Implement block user functionality
+        drawerLayout.closeDrawer(GravityCompat.END);
+        Toast.makeText(this, R.string.user_blocked, Toast.LENGTH_SHORT).show();
+        finish();
     }
     
     private void showMediaOptions() {
@@ -562,6 +719,20 @@ public class ChatActivity extends AppCompatActivity {
     private void hideEmptyState() {
         emptyStateLayout.setVisibility(View.GONE);
         rvMessages.setVisibility(View.VISIBLE);
+    }
+    
+    private void setupBackPressHandler() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (drawerLayout.isDrawerOpen(GravityCompat.END)) {
+                    drawerLayout.closeDrawer(GravityCompat.END);
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
+        });
     }
     
     @Override

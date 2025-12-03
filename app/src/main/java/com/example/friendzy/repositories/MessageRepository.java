@@ -782,6 +782,28 @@ public class MessageRepository {
                     Log.e(TAG, "Error creating notification", e));
     }
     
+    /**
+     * Clear all messages in a conversation
+     */
+    public Task<Void> clearConversation(String conversationId) {
+        return firestore.collection(COLLECTION_CONVERSATIONS)
+                .document(conversationId)
+                .collection(COLLECTION_MESSAGES)
+                .get()
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        throw task.getException();
+                    }
+                    
+                    List<Task<Void>> deleteTasks = new ArrayList<>();
+                    for (QueryDocumentSnapshot document : task.getResult()) {
+                        deleteTasks.add(document.getReference().delete());
+                    }
+                    
+                    return Tasks.whenAll(deleteTasks);
+                });
+    }
+    
     // Listener interfaces
     public interface OnMessagesUpdateListener {
         void onMessagesUpdated(List<Message> messages);
