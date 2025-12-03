@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Background Colors for Dark Mode -->
-    <color name="background">#0F0F0F</color>
-    <color name="background_light">#1A1A1A</color>
-    <color name="card_background">#1A1A1A</color>
-    <color name="surface">#1A1A1A</color>
+    <!-- Background Colors for Dark Mode - Softer, Less Black -->
+    <color name="background">#1C1C1E</color>
+    <color name="background_light">#2C2C2E</color>
+    <color name="card_background">#2C2C2E</color>
+    <color name="surface">#2C2C2E</color>
     <color name="card_shadow">#30000000</color>
     
     <!-- Text Colors for Dark Mode -->
-    <color name="text_primary">#FFFFFF</color>
-    <color name="text_secondary">#B0B0B0</color>
-    <color name="text_hint">#757575</color>
-    <color name="text_tertiary">#808080</color>
+    <color name="text_primary">#F5F5F7</color>
+    <color name="text_secondary">#AEAEB2</color>
+    <color name="text_hint">#8E8E93</color>
+    <color name="text_tertiary">#98989D</color>
     
     <!-- Divider Color for Dark Mode -->
-    <color name="divider">#2C2C2C</color>
+    <color name="divider">#38383A</color>
     
     <!-- Skeleton Loading Colors for Dark Mode -->
-    <color name="skeleton_color">#2C2C2C</color>
+    <color name="skeleton_color">#3A3A3C</color>
     
     <!-- Message Colors for Dark Mode -->
-    <color name="message_received_bg">#2C2C2C</color>
+    <color name="message_received_bg">#3A3A3C</color>
     
     <!-- Notification Colors for Dark Mode -->
-    <color name="notification_unread_bg">#1E1E1E</color>
+    <color name="notification_unread_bg">#2C2C2E</color>
 </resources>
