@@ -4,6 +4,7 @@
     <color name="background">#1C1C1E</color>
     <color name="background_light">#2C2C2E</color>
     <color name="card_background">#2C2C2E</color>
+    <color name="card_background_subtle">#38383A</color>
     <color name="surface">#2C2C2E</color>
     <color name="card_shadow">#30000000</color>
     
