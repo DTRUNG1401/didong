@@ -662,7 +662,15 @@ public class CreatePostFragment extends Fragment {
         Post post = new Post();
         post.setUserId(authRepository.getCurrentUser().getUid());
         post.setUsername(currentUser.getUsername());
-        post.setUserAvatarUrl(currentUser.getAvatarUrl());
+        
+        // Set avatar URL, handle empty string case
+        String avatarUrl = currentUser.getAvatarUrl();
+        if (avatarUrl != null && !avatarUrl.trim().isEmpty()) {
+            post.setUserAvatarUrl(avatarUrl);
+        } else {
+            post.setUserAvatarUrl(null); // Set to null if empty
+        }
+        
         post.setCaption(caption);
         post.setHashtags(hashtags);
         post.setMentions(mentions);

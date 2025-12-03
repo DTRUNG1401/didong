@@ -2,6 +2,7 @@ package com.example.friendzy.adapters;
 
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -36,6 +37,8 @@ import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.ui.PlayerView;
 
 public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder> {
+    
+    private static final String TAG = "PostAdapter";
     
     private List<Post> posts;
     private OnPostInteractionListener listener;
@@ -241,6 +244,7 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             tvUsername.setText(post.getUsername());
             
             // Load avatar with optimization
+            Log.d(TAG, "Post by " + post.getUsername() + ", avatar URL: " + post.getUserAvatarUrl());
             ImageLoader.loadAvatar(post.getUserAvatarUrl(), ivAvatar);
             
             // Load post media (image or video) - fit to content

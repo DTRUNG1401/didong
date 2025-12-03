@@ -72,6 +72,10 @@ public class MainActivity extends AppCompatActivity {
         // Refresh FCM token
         FcmTokenManager.refreshFcmToken();
         
+        // Fix empty avatar URLs in posts (run once)
+        // Uncomment the line below to fix existing posts, then comment it again
+        // com.example.friendzy.utils.PostAvatarFixer.fixEmptyAvatars();
+        
         // Load default fragment (Home)
         if (savedInstanceState == null) {
             loadFragment(new HomeFragment());

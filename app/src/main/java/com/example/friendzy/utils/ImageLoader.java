@@ -1,7 +1,9 @@
 package com.example.friendzy.utils;
 
+import android.util.Log;
 import android.widget.ImageView;
 import com.example.friendzy.R;
+import com.squareup.picasso.Callback;
 import com.squareup.picasso.Picasso;
 
 /**
@@ -9,22 +11,37 @@ import com.squareup.picasso.Picasso;
  */
 public class ImageLoader {
     
+    private static final String TAG = "ImageLoader";
+    
     /**
      * Load avatar image with circular crop and optimization
      */
     public static void loadAvatar(String url, ImageView imageView) {
-        if (url == null || url.isEmpty()) {
-            imageView.setImageResource(R.drawable.ic_launcher_foreground);
+        // Check for null, empty, or whitespace-only strings
+        if (url == null || url.trim().isEmpty()) {
+            Log.d(TAG, "Avatar URL is null or empty, using placeholder");
+            imageView.setImageResource(R.drawable.ic_profile);
             return;
         }
         
+        Log.d(TAG, "Loading avatar from URL: " + url);
         Picasso.get()
                 .load(url)
                 .resize(200, 200) // Resize to small size for avatars
                 .centerCrop()
-                .placeholder(R.drawable.ic_launcher_foreground)
-                .error(R.drawable.ic_launcher_foreground)
-                .into(imageView);
+                .placeholder(R.drawable.ic_profile)
+                .error(R.drawable.ic_profile)
+                .into(imageView, new Callback() {
+                    @Override
+                    public void onSuccess() {
+                        Log.d(TAG, "Avatar loaded successfully");
+                    }
+
+                    @Override
+                    public void onError(Exception e) {
+                        Log.e(TAG, "Failed to load avatar: " + e.getMessage());
+                    }
+                });
     }
     
     /**

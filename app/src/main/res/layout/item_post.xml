@@ -37,7 +37,7 @@
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:scaleType="centerCrop"
-            android:src="@android:drawable/ic_menu_gallery"
+            android:background="@color/background_light"
             app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.App.CircularImageView"
             app:strokeWidth="0.5dp"
             app:strokeColor="@color/divider"
