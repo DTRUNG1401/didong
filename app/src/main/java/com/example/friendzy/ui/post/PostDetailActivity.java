@@ -170,6 +170,8 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         ImageView ivPostImage = postContent.findViewById(R.id.ivPostImage);
         detailVideoView = postContent.findViewById(R.id.playerView);
         ImageView ivPlayButton = postContent.findViewById(R.id.ivPlayButton);
+        androidx.viewpager2.widget.ViewPager2 mediaViewPager = postContent.findViewById(R.id.mediaViewPager);
+        TextView tvMediaIndicator = postContent.findViewById(R.id.tvMediaIndicator);
         TextView tvUsername = postContent.findViewById(R.id.tvUsername);
         TextView tvLikesCount = postContent.findViewById(R.id.tvLikesCount);
         TextView tvCaption = postContent.findViewById(R.id.tvCaption);
@@ -202,9 +204,54 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
         // Load post media (image or video)
         boolean hasImage = post.hasImages() && post.getImageUrls().size() > 0;
         boolean hasVideo = post.hasVideo() && post.getVideoUrl() != null && !post.getVideoUrl().isEmpty();
+        List<String> videoUrls = post.getVideoUrls();
+        boolean hasMultipleVideos = videoUrls != null && videoUrls.size() > 1;
         
-        if (hasImage) {
-            // Show image
+        // Check if post has multiple media items
+        int mediaCount = 0;
+        if (hasImage) mediaCount += post.getImageUrls().size();
+        if (hasVideo) mediaCount += (hasMultipleVideos ? videoUrls.size() : 1);
+        final int totalMedia = mediaCount;
+        
+        if (totalMedia > 1) {
+            // Multiple media - use ViewPager
+            if (ivPostImage != null) ivPostImage.setVisibility(View.GONE);
+            if (detailVideoView != null) detailVideoView.setVisibility(View.GONE);
+            if (ivPlayButton != null) ivPlayButton.setVisibility(View.GONE);
+            
+            if (mediaViewPager != null) {
+                mediaViewPager.setVisibility(View.VISIBLE);
+                
+                // Setup adapter
+                com.example.friendzy.adapters.PostMediaAdapter mediaAdapter = 
+                    new com.example.friendzy.adapters.PostMediaAdapter();
+                mediaAdapter.setAllMedia(
+                    hasImage ? post.getImageUrls() : null,
+                    hasMultipleVideos ? videoUrls : (hasVideo ? java.util.Arrays.asList(post.getVideoUrl()) : null)
+                );
+                mediaViewPager.setAdapter(mediaAdapter);
+                
+                // Show indicator
+                if (tvMediaIndicator != null) {
+                    tvMediaIndicator.setVisibility(View.VISIBLE);
+                    tvMediaIndicator.setText("1/" + totalMedia);
+                    
+                    // Update indicator on page change
+                    mediaViewPager.registerOnPageChangeCallback(new androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
+                        @Override
+                        public void onPageSelected(int position) {
+                            tvMediaIndicator.setText((position + 1) + "/" + totalMedia);
+                        }
+                    });
+                }
+            }
+        } else if (hasImage) {
+            // Single image
+            if (mediaViewPager != null) mediaViewPager.setVisibility(View.GONE);
+            if (tvMediaIndicator != null) tvMediaIndicator.setVisibility(View.GONE);
+            if (detailVideoView != null) detailVideoView.setVisibility(View.GONE);
+            if (ivPlayButton != null) ivPlayButton.setVisibility(View.GONE);
+            
             if (ivPostImage != null) {
                 ivPostImage.setVisibility(View.VISIBLE);
                 com.squareup.picasso.Picasso.get()
@@ -213,11 +260,12 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
                         .error(R.drawable.ic_launcher_foreground)
                         .into(ivPostImage);
             }
-            if (detailVideoView != null) detailVideoView.setVisibility(View.GONE);
-            if (ivPlayButton != null) ivPlayButton.setVisibility(View.GONE);
         } else if (hasVideo && detailVideoView != null) {
-            // Show video
+            // Single video
+            if (mediaViewPager != null) mediaViewPager.setVisibility(View.GONE);
+            if (tvMediaIndicator != null) tvMediaIndicator.setVisibility(View.GONE);
             if (ivPostImage != null) ivPostImage.setVisibility(View.GONE);
+            
             detailVideoView.setVisibility(View.VISIBLE);
             if (ivPlayButton != null) ivPlayButton.setVisibility(View.GONE);
             
@@ -251,6 +299,8 @@ public class PostDetailActivity extends AppCompatActivity implements CommentAdap
             }
         } else {
             // No media
+            if (mediaViewPager != null) mediaViewPager.setVisibility(View.GONE);
+            if (tvMediaIndicator != null) tvMediaIndicator.setVisibility(View.GONE);
             if (ivPostImage != null) ivPostImage.setVisibility(View.GONE);
             if (detailVideoView != null) detailVideoView.setVisibility(View.GONE);
             if (ivPlayButton != null) ivPlayButton.setVisibility(View.GONE);

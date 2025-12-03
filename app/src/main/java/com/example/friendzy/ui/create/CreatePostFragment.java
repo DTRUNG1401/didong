@@ -339,11 +339,15 @@ public class CreatePostFragment extends Fragment {
     
     private void pickImageFromGallery() {
         Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+        // Enable multi-select
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         startActivityForResult(intent, REQUEST_CODE_GALLERY_IMAGE);
     }
     
     private void pickVideoFromGallery() {
         Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
+        // Enable multi-select
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         startActivityForResult(intent, REQUEST_CODE_GALLERY_VIDEO);
     }
     
@@ -412,37 +416,57 @@ public class CreatePostFragment extends Fragment {
         
         switch (requestCode) {
             case REQUEST_CODE_GALLERY_IMAGE:
-                if (data != null && data.getData() != null) {
-                    selectedMediaUri = data.getData();
-                    isVideo = false;
-                    processSelectedMedia();
+                if (data != null) {
+                    // Handle multiple images
+                    if (data.getClipData() != null) {
+                        // Multiple items selected
+                        int count = data.getClipData().getItemCount();
+                        for (int i = 0; i < count; i++) {
+                            Uri imageUri = data.getClipData().getItemAt(i).getUri();
+                            processAndAddMedia(imageUri, false);
+                        }
+                    } else if (data.getData() != null) {
+                        // Single item selected
+                        processAndAddMedia(data.getData(), false);
+                    }
                 }
                 break;
                 
             case REQUEST_CODE_GALLERY_VIDEO:
-                if (data != null && data.getData() != null) {
-                    selectedMediaUri = data.getData();
-                    isVideo = true;
-                    processSelectedMedia();
+                if (data != null) {
+                    // Handle multiple videos
+                    if (data.getClipData() != null) {
+                        // Multiple items selected
+                        int count = data.getClipData().getItemCount();
+                        for (int i = 0; i < count; i++) {
+                            Uri videoUri = data.getClipData().getItemAt(i).getUri();
+                            processAndAddMedia(videoUri, true);
+                        }
+                    } else if (data.getData() != null) {
+                        // Single item selected
+                        processAndAddMedia(data.getData(), true);
+                    }
                 }
                 break;
                 
             case REQUEST_CODE_CAMERA_IMAGE:
                 if (currentMediaPath != null) {
-                    selectedMediaUri = Uri.fromFile(new File(currentMediaPath));
-                    isVideo = false;
-                    processSelectedMedia();
+                    processAndAddMedia(Uri.fromFile(new File(currentMediaPath)), false);
                 }
                 break;
                 
             case REQUEST_CODE_CAMERA_VIDEO:
                 if (currentMediaPath != null) {
-                    selectedMediaUri = Uri.fromFile(new File(currentMediaPath));
-                    isVideo = true;
-                    processSelectedMedia();
+                    processAndAddMedia(Uri.fromFile(new File(currentMediaPath)), true);
                 }
                 break;
         }
+    }
+    
+    private void processAndAddMedia(Uri uri, boolean isVideoFile) {
+        selectedMediaUri = uri;
+        isVideo = isVideoFile;
+        processSelectedMedia();
     }
     
     private void processSelectedMedia() {
@@ -687,13 +711,12 @@ public class CreatePostFragment extends Fragment {
         
         postRepository.createPost(post)
                 .addOnSuccessListener(postId -> {
-                    // Upload media if available
-                    if (selectedMediaUri != null) {
-                        if (isVideo) {
-                            uploadVideo(postId);
-                        } else {
-                            uploadImages(postId);
-                        }
+                    // Upload all media if available
+                    List<com.example.friendzy.adapters.MediaPreviewAdapter.MediaItem> mediaItems = 
+                        mediaAdapter.getMediaItems();
+                    
+                    if (!mediaItems.isEmpty()) {
+                        uploadAllMedia(postId, mediaItems);
                     } else {
                         // No media, just finish
                         clearDraft();
@@ -716,42 +739,93 @@ public class CreatePostFragment extends Fragment {
                 });
     }
     
-    private void uploadImages(String postId) {
-        if (selectedMediaUri == null) {
-            return;
+    private void uploadAllMedia(String postId, List<com.example.friendzy.adapters.MediaPreviewAdapter.MediaItem> mediaItems) {
+        List<String> imageUrls = new ArrayList<>();
+        List<String> videoUrls = new ArrayList<>();
+        final int[] uploadedCount = {0};
+        final int totalCount = mediaItems.size();
+        
+        for (int i = 0; i < mediaItems.size(); i++) {
+            com.example.friendzy.adapters.MediaPreviewAdapter.MediaItem item = mediaItems.get(i);
+            final int index = i;
+            
+            OnProgressListener<UploadTask.TaskSnapshot> progressListener = snapshot -> {
+                double progress = (100.0 * snapshot.getBytesTransferred()) / snapshot.getTotalByteCount();
+                int overallProgress = (int) ((uploadedCount[0] * 100 + progress) / totalCount);
+                progressPercent.setText(String.format("%d%%", overallProgress));
+            };
+            
+            if (item.isVideo) {
+                // Upload video
+                postRepository.uploadPostVideo(postId, item.uri, progressListener)
+                        .addOnSuccessListener(videoUrl -> {
+                            videoUrls.add(videoUrl);
+                            uploadedCount[0]++;
+                            
+                            if (uploadedCount[0] == totalCount) {
+                                updatePostWithAllMedia(postId, imageUrls, videoUrls);
+                            }
+                        })
+                        .addOnFailureListener(e -> {
+                            Log.e(TAG, "Error uploading video " + index, e);
+                            uploadedCount[0]++;
+                            
+                            if (uploadedCount[0] == totalCount) {
+                                updatePostWithAllMedia(postId, imageUrls, videoUrls);
+                            }
+                        });
+            } else {
+                // Upload image
+                postRepository.uploadPostImage(postId, item.uri, index, progressListener)
+                        .addOnSuccessListener(imageUrl -> {
+                            imageUrls.add(imageUrl);
+                            uploadedCount[0]++;
+                            
+                            if (uploadedCount[0] == totalCount) {
+                                updatePostWithAllMedia(postId, imageUrls, videoUrls);
+                            }
+                        })
+                        .addOnFailureListener(e -> {
+                            Log.e(TAG, "Error uploading image " + index, e);
+                            uploadedCount[0]++;
+                            
+                            if (uploadedCount[0] == totalCount) {
+                                updatePostWithAllMedia(postId, imageUrls, videoUrls);
+                            }
+                        });
+            }
+        }
+    }
+    
+    private void updatePostWithAllMedia(String postId, List<String> imageUrls, List<String> videoUrls) {
+        java.util.Map<String, Object> updates = new java.util.HashMap<>();
+        
+        if (!imageUrls.isEmpty()) {
+            updates.put("imageUrls", imageUrls);
+        }
+        if (!videoUrls.isEmpty()) {
+            updates.put("videoUrls", videoUrls);
+            // For backward compatibility, also set videoUrl to first video
+            updates.put("videoUrl", videoUrls.get(0));
         }
         
-        OnProgressListener<UploadTask.TaskSnapshot> progressListener = snapshot -> {
-            double progress = (100.0 * snapshot.getBytesTransferred()) / snapshot.getTotalByteCount();
-            progressPercent.setText(String.format("%.0f%%", progress));
-        };
-        
-        postRepository.uploadPostImage(postId, selectedMediaUri, 0, progressListener)
-                .addOnSuccessListener(imageUrl -> {
-                    // Update post with image URL
-                    postRepository.getFirestore().collection("posts").document(postId)
-                            .update("imageUrls", java.util.Arrays.asList(imageUrl))
-                            .addOnSuccessListener(aVoid -> {
-                                clearDraft();
-                                showProgress(false);
-                                Toast.makeText(requireContext(), getString(R.string.post_uploaded), Toast.LENGTH_SHORT).show();
-                                
-                                // Reset form
-                                resetForm();
-                                
-                                // Navigate to home
-                                if (getActivity() != null && getActivity() instanceof com.example.friendzy.MainActivity) {
-                                    ((com.example.friendzy.MainActivity) getActivity()).navigateToHome();
-                                }
-                            })
-                            .addOnFailureListener(e -> {
-                                Log.e(TAG, "Error updating post with image URL", e);
-                                showProgress(false);
-                                Toast.makeText(requireContext(), getString(R.string.error_upload_failed), Toast.LENGTH_LONG).show();
-                            });
+        postRepository.getFirestore().collection("posts").document(postId)
+                .update(updates)
+                .addOnSuccessListener(aVoid -> {
+                    clearDraft();
+                    showProgress(false);
+                    Toast.makeText(requireContext(), getString(R.string.post_uploaded), Toast.LENGTH_SHORT).show();
+                    
+                    // Reset form
+                    resetForm();
+                    
+                    // Navigate to home
+                    if (getActivity() != null && getActivity() instanceof com.example.friendzy.MainActivity) {
+                        ((com.example.friendzy.MainActivity) getActivity()).navigateToHome();
+                    }
                 })
                 .addOnFailureListener(e -> {
-                    Log.e(TAG, "Error uploading image", e);
+                    Log.e(TAG, "Error updating post with media URLs", e);
                     showProgress(false);
                     Toast.makeText(requireContext(), getString(R.string.error_upload_failed), Toast.LENGTH_LONG).show();
                 });

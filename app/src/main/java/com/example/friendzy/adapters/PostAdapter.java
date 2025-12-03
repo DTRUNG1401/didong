@@ -176,11 +176,13 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
         private ImageView ivAvatar, ivPostImage, ivPlayButton;
         private PlayerView playerView;
         private ExoPlayer exoPlayer;
-        private TextView tvUsername, tvLikesCount, tvCaption, tvCaptionNoImage, tvViewComments, tvTimeAgo;
+        private androidx.viewpager2.widget.ViewPager2 mediaViewPager;
+        private TextView tvUsername, tvLikesCount, tvCaption, tvCaptionNoImage, tvViewComments, tvTimeAgo, tvMediaIndicator;
         private View captionLayoutNoImage, captionLayoutWithImage, mediaContainer;
         private ImageButton btnLike, btnComment, btnShare, btnSave, btnMore;
         private Post currentPost;
         private boolean isVideoPlaying = false;
+        private PostMediaAdapter mediaAdapter;
         
         // Comment section views
         private View commentSection;
@@ -207,6 +209,8 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             playerView = itemView.findViewById(R.id.playerView);
             ivPlayButton = itemView.findViewById(R.id.ivPlayButton);
             mediaContainer = itemView.findViewById(R.id.mediaContainer);
+            mediaViewPager = itemView.findViewById(R.id.mediaViewPager);
+            tvMediaIndicator = itemView.findViewById(R.id.tvMediaIndicator);
             tvUsername = itemView.findViewById(R.id.tvUsername);
             tvLikesCount = itemView.findViewById(R.id.tvLikesCount);
             tvCaption = itemView.findViewById(R.id.tvCaption);
@@ -220,6 +224,12 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             btnShare = itemView.findViewById(R.id.btnShare);
             btnSave = itemView.findViewById(R.id.btnSave);
             btnMore = itemView.findViewById(R.id.btnMore);
+            
+            // Setup media adapter
+            mediaAdapter = new PostMediaAdapter();
+            if (mediaViewPager != null) {
+                mediaViewPager.setAdapter(mediaAdapter);
+            }
             
             // Comment section
             commentSection = itemView.findViewById(R.id.commentSection);
@@ -250,14 +260,57 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
             // Load post media (image or video) - fit to content
             boolean hasImage = post.hasImages() && post.getImageUrls().size() > 0;
             boolean hasVideo = post.hasVideo() && post.getVideoUrl() != null && !post.getVideoUrl().isEmpty();
+            List<String> videoUrls = post.getVideoUrls();
+            boolean hasMultipleVideos = videoUrls != null && videoUrls.size() > 1;
             
-            if (hasImage) {
-                // Show image - fit to content
+            // Check if post has multiple media items
+            int mediaCount = 0;
+            if (hasImage) mediaCount += post.getImageUrls().size();
+            if (hasVideo) mediaCount += (hasMultipleVideos ? videoUrls.size() : 1);
+            final int totalMedia = mediaCount;
+            
+            if (totalMedia > 1) {
+                // Multiple media - use ViewPager
+                mediaContainer.setVisibility(View.VISIBLE);
+                ivPostImage.setVisibility(View.GONE);
+                ivPlayButton.setVisibility(View.GONE);
+                if (playerView != null) {
+                    playerView.setVisibility(View.GONE);
+                }
+                if (mediaViewPager != null) {
+                    mediaViewPager.setVisibility(View.VISIBLE);
+                    mediaAdapter.setAllMedia(
+                        hasImage ? post.getImageUrls() : null,
+                        hasMultipleVideos ? videoUrls : (hasVideo ? java.util.Arrays.asList(post.getVideoUrl()) : null)
+                    );
+                    
+                    // Show indicator
+                    if (tvMediaIndicator != null) {
+                        tvMediaIndicator.setVisibility(View.VISIBLE);
+                        tvMediaIndicator.setText("1/" + totalMedia);
+                        
+                        // Update indicator on page change
+                        mediaViewPager.registerOnPageChangeCallback(new androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
+                            @Override
+                            public void onPageSelected(int position) {
+                                tvMediaIndicator.setText((position + 1) + "/" + totalMedia);
+                            }
+                        });
+                    }
+                }
+            } else if (hasImage) {
+                // Single image - use ImageView
                 mediaContainer.setVisibility(View.VISIBLE);
                 ivPostImage.setVisibility(View.VISIBLE);
                 ivPlayButton.setVisibility(View.GONE);
                 if (playerView != null) {
                     playerView.setVisibility(View.GONE);
+                }
+                if (mediaViewPager != null) {
+                    mediaViewPager.setVisibility(View.GONE);
+                }
+                if (tvMediaIndicator != null) {
+                    tvMediaIndicator.setVisibility(View.GONE);
                 }
                 
                 // Reset to wrap_content to fit image naturally
@@ -274,8 +327,14 @@ public class PostAdapter extends RecyclerView.Adapter<PostAdapter.PostViewHolder
                     }
                 });
             } else if (hasVideo) {
-                // Show video thumbnail with play button
+                // Single video - use existing video logic
                 mediaContainer.setVisibility(View.VISIBLE);
+                if (mediaViewPager != null) {
+                    mediaViewPager.setVisibility(View.GONE);
+                }
+                if (tvMediaIndicator != null) {
+                    tvMediaIndicator.setVisibility(View.GONE);
+                }
                 currentPost = post;
                 
                 // Show thumbnail instead of video player initially

@@ -18,6 +18,7 @@ public class Post {
     private String caption;
     private List<String> imageUrls;
     private String videoUrl;
+    private List<String> videoUrls; // Multiple videos support
     private String videoThumbnailUrl;
     private List<String> hashtags;
     private List<String> mentions; // userIds
@@ -33,6 +34,7 @@ public class Post {
     // Default constructor for Firestore
     public Post() {
         this.imageUrls = new ArrayList<>();
+        this.videoUrls = new ArrayList<>();
         this.hashtags = new ArrayList<>();
         this.mentions = new ArrayList<>();
         this.likeCount = 0;
@@ -87,6 +89,18 @@ public class Post {
         post.setVideoUrl(document.getString("videoUrl"));
         post.setVideoThumbnailUrl(document.getString("videoThumbnailUrl"));
         
+        // Handle videoUrls array
+        Object videoUrlsObj = document.get("videoUrls");
+        if (videoUrlsObj instanceof List) {
+            List<String> videoUrls = new ArrayList<>();
+            for (Object item : (List<?>) videoUrlsObj) {
+                if (item instanceof String) {
+                    videoUrls.add((String) item);
+                }
+            }
+            post.setVideoUrls(videoUrls);
+        }
+        
         // Handle hashtags array
         Object hashtagsObj = document.get("hashtags");
         if (hashtagsObj instanceof List) {
@@ -131,6 +145,7 @@ public class Post {
         map.put("caption", caption != null ? caption : "");
         map.put("imageUrls", imageUrls != null ? imageUrls : new ArrayList<>());
         map.put("videoUrl", videoUrl != null ? videoUrl : "");
+        map.put("videoUrls", videoUrls != null ? videoUrls : new ArrayList<>());
         map.put("videoThumbnailUrl", videoThumbnailUrl != null ? videoThumbnailUrl : "");
         map.put("hashtags", hashtags != null ? hashtags : new ArrayList<>());
         map.put("mentions", mentions != null ? mentions : new ArrayList<>());
@@ -206,6 +221,14 @@ public class Post {
     
     public void setVideoThumbnailUrl(String videoThumbnailUrl) {
         this.videoThumbnailUrl = videoThumbnailUrl;
+    }
+    
+    public List<String> getVideoUrls() {
+        return videoUrls;
+    }
+    
+    public void setVideoUrls(List<String> videoUrls) {
+        this.videoUrls = videoUrls != null ? videoUrls : new ArrayList<>();
     }
     
     public List<String> getHashtags() {
