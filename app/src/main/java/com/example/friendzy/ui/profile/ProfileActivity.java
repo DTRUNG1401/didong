@@ -711,6 +711,9 @@ public class ProfileActivity extends AppCompatActivity {
             tvDisplayName.setVisibility(View.GONE);
             tvBio.setVisibility(View.GONE);
             btnEditProfile.setVisibility(View.GONE);
+            if (btnMessage != null) {
+                btnMessage.setVisibility(View.GONE);
+            }
             if (tabLayout != null) {
                 tabLayout.setVisibility(View.GONE);
             }
@@ -723,6 +726,7 @@ public class ProfileActivity extends AppCompatActivity {
             tvDisplayName.setVisibility(View.VISIBLE);
             tvBio.setVisibility(View.VISIBLE);
             btnEditProfile.setVisibility(View.VISIBLE);
+            // btnMessage visibility will be set in displayUserProfile based on isOwnProfile
             if (tabLayout != null) {
                 tabLayout.setVisibility(View.VISIBLE);
             }

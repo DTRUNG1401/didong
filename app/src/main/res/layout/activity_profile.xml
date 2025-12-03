@@ -281,9 +281,9 @@
                         android:layout_marginStart="8dp"
                         android:text="@string/message"
                         android:textSize="14sp"
+                        android:textColor="@android:color/white"
                         android:backgroundTint="@color/primary"
-                        android:visibility="gone"
-                        style="@style/Widget.Material3.Button.OutlinedButton" />
+                        android:visibility="gone" />
 
                 </LinearLayout>
 
