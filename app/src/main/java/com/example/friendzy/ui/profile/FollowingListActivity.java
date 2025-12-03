@@ -170,30 +170,28 @@ public class FollowingListActivity extends AppCompatActivity implements UserAdap
     @Override
     public void onFollowClick(User user, int position) {
         followRepository.followUser(user.getUserId())
-                .addOnCompleteListener(task -> {
-                    if (task.isSuccessful()) {
-                        Toast.makeText(this, getString(R.string.followed_user, user.getUsername()), Toast.LENGTH_SHORT).show();
-                        // Update button state in adapter
-                        userAdapter.notifyItemChanged(position);
-                    } else {
-                        Log.e(TAG, "Error following user", task.getException());
-                        Toast.makeText(this, getString(R.string.error_follow_failed), Toast.LENGTH_SHORT).show();
-                    }
+                .addOnSuccessListener(aVoid -> {
+                    Toast.makeText(this, getString(R.string.followed_user, user.getUsername()), Toast.LENGTH_SHORT).show();
+                    // Update button state in adapter
+                    userAdapter.notifyItemChanged(position);
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error following user", e);
+                    Toast.makeText(this, getString(R.string.error_follow_failed), Toast.LENGTH_SHORT).show();
                 });
     }
     
     @Override
     public void onUnfollowClick(User user, int position) {
         followRepository.unfollowUser(user.getUserId())
-                .addOnCompleteListener(task -> {
-                    if (task.isSuccessful()) {
-                        Toast.makeText(this, getString(R.string.unfollowed_user, user.getUsername()), Toast.LENGTH_SHORT).show();
-                        // Update button state in adapter
-                        userAdapter.notifyItemChanged(position);
-                    } else {
-                        Log.e(TAG, "Error unfollowing user", task.getException());
-                        Toast.makeText(this, getString(R.string.error_unfollow_failed), Toast.LENGTH_SHORT).show();
-                    }
+                .addOnSuccessListener(aVoid -> {
+                    Toast.makeText(this, getString(R.string.unfollowed_user, user.getUsername()), Toast.LENGTH_SHORT).show();
+                    // Update button state in adapter
+                    userAdapter.notifyItemChanged(position);
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error unfollowing user", e);
+                    Toast.makeText(this, getString(R.string.error_unfollow_failed), Toast.LENGTH_SHORT).show();
                 });
     }
 }

@@ -621,25 +621,28 @@ public class ProfileActivity extends AppCompatActivity {
         
         btnEditProfile.setEnabled(false);
         
+        boolean wasFollowing = isFollowing;
         Task<Void> task = isFollowing 
                 ? followRepository.unfollowUser(viewingUserId)
                 : followRepository.followUser(viewingUserId);
         
-        task.addOnCompleteListener(followTask -> {
+        task.addOnSuccessListener(aVoid -> {
+            // Thành công - cập nhật UI ngay lập tức
+            isFollowing = !wasFollowing;
+            updateFollowButton();
             btnEditProfile.setEnabled(true);
             
-            if (followTask.isSuccessful()) {
-                isFollowing = !isFollowing;
-                updateFollowButton();
-                
-                String message = isFollowing 
-                        ? "Đã follow " + viewingUserId 
-                        : "Đã unfollow " + viewingUserId;
-                Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
-            } else {
-                Log.e(TAG, "Error " + (isFollowing ? "unfollowing" : "following") + " user", followTask.getException());
-                Toast.makeText(this, getString(R.string.error_occurred_try_again), Toast.LENGTH_SHORT).show();
-            }
+            String message = isFollowing 
+                    ? getString(R.string.followed_user_success)
+                    : getString(R.string.unfollowed_user_success);
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+            
+            Log.d(TAG, (isFollowing ? "Follow" : "Unfollow") + " successful for user: " + viewingUserId);
+        }).addOnFailureListener(e -> {
+            // Thất bại - giữ nguyên trạng thái
+            btnEditProfile.setEnabled(true);
+            Log.e(TAG, "Error " + (wasFollowing ? "unfollowing" : "following") + " user", e);
+            Toast.makeText(this, getString(R.string.error_occurred_try_again), Toast.LENGTH_SHORT).show();
         });
     }
     

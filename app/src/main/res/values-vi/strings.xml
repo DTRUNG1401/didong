@@ -311,4 +311,8 @@
     <string name="chat_cleared">Đã xóa cuộc trò chuyện thành công</string>
     <string name="user_blocked">Đã chặn người dùng thành công</string>
     <string name="feature_coming_soon">Tính năng này sẽ sớm ra mắt</string>
+    
+    <!-- Follow/Unfollow Messages -->
+    <string name="followed_user_success">Đã theo dõi thành công</string>
+    <string name="unfollowed_user_success">Đã bỏ theo dõi thành công</string>
 </resources>

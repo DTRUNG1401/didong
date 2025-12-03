@@ -59,20 +59,13 @@ public class FollowRepository {
         return firestore.collection(COLLECTION_FOLLOWS)
                 .document(followDocId)
                 .set(followData)
-                .continueWithTask(task -> {
-                    if (!task.isSuccessful()) {
-                        throw task.getException();
-                    }
+                .addOnSuccessListener(aVoid -> {
                     Log.d(TAG, "Follow successful: " + followerId + " -> " + followingId);
-                    // Cập nhật counts cho cả hai user
-                    return updateFollowCounts(followerId, followingId);
-                })
-                .continueWithTask(task -> {
-                    if (!task.isSuccessful()) {
-                        throw task.getException();
-                    }
-                    // Create notification for followed user
-                    return createFollowNotification(followingId, followerId);
+                    // Cập nhật counts và tạo notification trong background (không chặn UI)
+                    updateFollowCounts(followerId, followingId)
+                            .addOnFailureListener(e -> Log.e(TAG, "Error updating follow counts", e));
+                    createFollowNotification(followingId, followerId)
+                            .addOnFailureListener(e -> Log.e(TAG, "Error creating follow notification", e));
                 });
     }
     
@@ -91,13 +84,11 @@ public class FollowRepository {
         return firestore.collection(COLLECTION_FOLLOWS)
                 .document(followDocId)
                 .delete()
-                .continueWithTask(task -> {
-                    if (!task.isSuccessful()) {
-                        throw task.getException();
-                    }
+                .addOnSuccessListener(aVoid -> {
                     Log.d(TAG, "Unfollow successful: " + followerId + " -> " + followingId);
-                    // Cập nhật counts cho cả hai user
-                    return updateFollowCounts(followerId, followingId);
+                    // Cập nhật counts trong background (không chặn UI)
+                    updateFollowCounts(followerId, followingId)
+                            .addOnFailureListener(e -> Log.e(TAG, "Error updating follow counts", e));
                 });
     }
     

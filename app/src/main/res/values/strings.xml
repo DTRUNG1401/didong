@@ -309,4 +309,8 @@
     <string name="chat_cleared">Chat cleared successfully</string>
     <string name="user_blocked">User blocked successfully</string>
     <string name="feature_coming_soon">This feature is coming soon</string>
+    
+    <!-- Follow/Unfollow Messages -->
+    <string name="followed_user_success">Successfully followed</string>
+    <string name="unfollowed_user_success">Successfully unfollowed</string>
 </resources>
