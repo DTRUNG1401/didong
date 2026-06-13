@@ -178,22 +178,12 @@
 
 ### Bước 5.1: Tìm Kiếm
 
-- [x] Tạo màn hình Search - SearchFragment với search bar và filter chips
-- [x] Tìm kiếm người dùng (username, name) - Tìm kiếm theo username và displayName với startAt/endAt query
-- [x] Tìm kiếm bài viết - Tìm kiếm trong caption của posts
-- [x] Tìm kiếm hashtag - Tìm kiếm hashtags và hiển thị số lượng posts
-- [x] Search suggestions - Hiển thị kết quả real-time khi gõ (500ms debounce)
-- [x] Search history - Lưu và hiển thị lịch sử tìm kiếm, có thể xóa từng item hoặc clear all
-
-**Chi tiết implementation:**
-- **SearchRepository**: Các methods search users, posts, hashtags với Firestore queries
-- **SearchResult Model**: Wrapper cho các loại kết quả (User, Post, Hashtag)
-- **SearchHistory Model**: Lưu query, type, và timestamp
-- **SearchResultAdapter**: Hiển thị kết quả với 3 loại ViewHolder (User, Post, Hashtag)
-- **SearchHistoryAdapter**: Hiển thị lịch sử với icon theo type
-- **Filter Chips**: All, Users, Posts, Hashtags để lọc kết quả
-- **Real-time Search**: Debounce 500ms để tránh query quá nhiều
-- **Navigation**: Click user → ProfileActivity, click post → PostDetailActivity, click hashtag → search posts với hashtag đó
+- [ ] Tạo màn hình Search
+- [ ] Tìm kiếm người dùng (username, name)
+- [ ] Tìm kiếm bài viết
+- [ ] Tìm kiếm hashtag
+- [ ] Search suggestions
+- [ ] Search history
 
 ### Bước 5.2: Explore/Trending
 
@@ -235,21 +225,16 @@
 
 ### Bước 7.1: Notification System
 
-- [x] Tạo màn hình Notifications - NotificationsFragment với RecyclerView
-- [x] Hiển thị các loại thông báo:
-  - [x] Like bài viết - Tự động tạo khi like post
-  - [x] Comment bài viết - Tự động tạo khi comment
-  - [x] Reply comment - Tự động tạo khi reply
-  - [x] Follow bạn - Tự động tạo khi follow
-  - [x] Mention trong comment - Model đã có, có thể implement sau
-  - [x] Tin nhắn mới - Infrastructure đã có
-- [x] Real-time updates - Sử dụng Firestore listeners
-- [x] Mark as read - Click vào notification tự động mark as read
-- [x] Push notifications cho tất cả events - Infrastructure đã có (cần deploy Cloud Functions)
-- [x] Đa ngôn ngữ - Hỗ trợ English và Tiếng Việt
-- [x] Navigation - Click notification mở màn hình tương ứng (PostDetail, Profile, Chat)
-
-**Xem chi tiết trong file `NOTIFICATION_SYSTEM_COMPLETE.md`**
+- [ ] Tạo màn hình Notifications
+- [ ] Hiển thị các loại thông báo:
+  - Like bài viết
+  - Comment bài viết
+  - Follow bạn
+  - Mention trong comment
+  - Tin nhắn mới
+- [ ] Real-time updates
+- [ ] Mark as read
+- [ ] Push notifications cho tất cả events
 
 ---
 
